@@ -20,6 +20,7 @@
     # greeter face. The shell aggregation is NOT
     # selected here: Aoide's lanes paint instead.
     desktop.enable = true;
+    apps.enable = true;
     forensic-tools.enable = true; # the forensics suite: autopsy, imhex, guymager and the sleuthkit CLI.
     offsec.enable = true;
   };
@@ -70,6 +71,7 @@
     # The person, not the machine: these groups contribute home halves.
     aggregation = {
       desktop.enable = true;
+      apps.enable = true;
     };
     dendrites.pi-coding-agent.enable = true;
   };

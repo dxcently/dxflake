@@ -29,6 +29,7 @@
     aoide.enable = true;
     network.enable = true;
     desktop.enable = true;
+    apps.enable = true;
     gaming.enable = true;
     offsec.enable = true;
     shell = {
@@ -92,6 +93,7 @@
     # The person, not the machine: these groups contribute home halves.
     aggregation = {
       desktop.enable = true;
+      apps.enable = true;
       # The Hyprland-only half of the desktop (keybinds, decoration, autostart,
       # hyprglass). Separate from `shell` so a host on another compositor never
       # evaluates it — see modules/aggregations/hyprland/default.nix.
