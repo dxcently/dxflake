@@ -1,6 +1,8 @@
 {
   lib,
   rustPlatform,
+  pkg-config,
+  oniguruma,
   src,
 }:
 
@@ -44,6 +46,11 @@ rustPlatform.buildRustPackage {
     # a bare `sudo nixos-rebuild` — root has no GitHub credentials.
     allowBuiltinFetchGit = true;
   };
+
+  # nixpkgs' cargo hook sets RUSTONIG_SYSTEM_LIBONIG, so onig_sys links the
+  # system oniguruma instead of building its vendored copy.
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [ oniguruma ];
 
   doCheck = false;
 

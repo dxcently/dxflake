@@ -10,8 +10,10 @@
     nixpkgs.overlays = lib.mkAfter [
       (final: prev: {
         chatgpt-linux = prev.chatgpt-linux.overrideAttrs (
-          finalAttrs: _old: {
+          finalAttrs: old: {
             version = "26.928.20755";
+            # This release's remote-control-device-key.node links the TPM2 stack.
+            buildInputs = old.buildInputs ++ [ final.tpm2-tss ];
             src = final.fetchurl {
               url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_${finalAttrs.version}_amd64.deb";
               hash = "sha256-RYbcGmyGmJgsqFn4aqoWg18zgyoJ4kBC36dVcapg2NE=";

@@ -271,32 +271,20 @@
     };
   };
   dx.nas-mounts.mounts."/mnt/kaori-media".export = "/volume1/media";
-  # Two upstream package fixes for this nixpkgs pin. Osaka is
-  # the only consumer of either package, so the overlay lives here rather
-  # than in nucleus.
+  # An upstream package fix for this nixpkgs pin. Osaka is the only
+  # consumer, so the overlay lives here rather than in nucleus.
   #
   # soundconverter 4.0.6 breaks under Python 3.14 (tests/test.py does
   # args[1:] on a None argv); skip the install-check.
-  #
-  # udiskie 2.7.0 reads binary kernel-keyring payloads through
-  # ctypes' NUL-terminated `buffer.value`, which truncates key IDs at an
-  # embedded NUL and makes the array parser fail intermittently. Keep the
-  # full test suite and return exactly the bytes reported by keyctl.
   nixpkgs.overlays = [
     (final: prev: {
       soundconverter = prev.soundconverter.overrideAttrs (_: {
         doInstallCheck = false;
       });
-      udiskie = prev.udiskie.overridePythonAttrs (old: {
-        postPatch = (old.postPatch or "") + ''
-          substituteInPlace udiskie/keyutils.py \
-            --replace-fail 'return buffer.value' 'return buffer.raw[:ret]'
-        '';
-      });
     })
   ];
   # This host's own additions to the shared list. The overlay above fixes
-  # two of them; both fixes are host-local, so they stay here.
+  # one of them, host-locally.
   habit.dendrites.soundconverter.enable = true;
   habit.dendrites.udiskie.enable = true;
   habit.dendrites.filezilla.enable = true;
