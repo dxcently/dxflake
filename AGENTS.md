@@ -1,6 +1,7 @@
 # AGENTS.md — dxflake
 
-A multi-host NixOS flake (`chiyo` laptop · `osaka` workstation · `sakaki` server).
+A multi-host NixOS flake (`chiyo` laptop · `osaka` workstation · `sakaki` server ·
+`yomi` borrowed school PC).
 This file is a **registry**: where things live and how to add them. For the *why*,
 read `README.md` and `~/Aoide/docs/architecture/NIX-COMPOSITION.md`, which is the
 authoritative design this tree implements. To add a file, start from
@@ -195,10 +196,20 @@ cold.
   deselecting the dendrite there only restores nixpkgs' authentication defaults.
   The package floor is nucleus's members, one catalogue entry each, generated from
   `modules/dendrites/packages.nix`: a plain list of names, not a module.
+- **Desktop and apps** — `desktop` is what keeps a graphical session working
+  (audio, fonts, input methods, portals, a terminal and a file manager);
+  `apps` is the applications a person works in. osaka and chiyo select both;
+  yomi selects `desktop` and names its few apps one by one.
+- **yomi** — a borrowed machine, so it is kept small and trusted little. Its
+  box keeps the hostname `yomi-strix` (the school club's tailnet and its ssh
+  ingress know it by that) while comin builds `nixosConfigurations.yomi`.
+  Tailscale runs without our authkey (`tailscale` deselected), and
+  `.sops.yaml` lets it decrypt `github-token.yaml` alone: add it to no other
+  rule.
 - **Aoide** — `modules/aggregations/aoide/` is Aoide's service floor: `aoided`,
   `aoide-secrets`, `aoide-nix`, `aoide-packages` and `melete-adapter`, all
   Aoide catalogue lanes. A host that runs Aoide selects it beside `nucleus`
-  (`habit.aggregation.aoide.enable = true`); osaka, chiyo and sakaki all do.
+  (`habit.aggregation.aoide.enable = true`); every host does.
   `aoide-config` is left out on purpose: selecting it would
   freeze the host's `config.toml`. The `aoide` aggregation and the `aoide`
   dendrite share a name and live in separate namespaces (`habit.aggregation`

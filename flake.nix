@@ -180,6 +180,7 @@
         aoide-nix = inputs.aoide.nixosModules.aoide-nix;
         aoide-packages = inputs.aoide.nixosModules.aoide-packages;
         melete-adapter = inputs.aoide.nixosModules.melete-adapter;
+        wallpaper = inputs.aoide.nixosModules.wallpaper;
       };
 
       registry = (inputs.habit.lib.catalogues { inherit lib; }).mergeRegistries [
@@ -208,6 +209,7 @@
         "chiyo"
         "osaka"
         "sakaki"
+        "yomi"
       ];
 
       # A NixOS guest (container or microVM) composed from the same registry as the hosts.

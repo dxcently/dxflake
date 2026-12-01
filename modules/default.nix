@@ -27,7 +27,8 @@
 let
   strillixPart =
     name:
-    parts.${name} or (throw "modules/default.nix: the strillix provider of the '${name}' slot is not in parts; pass inputs.aoide.parts");
+    parts.${name}
+      or (throw "modules/default.nix: the strillix provider of the '${name}' slot is not in parts; pass inputs.aoide.parts");
 
   file = toString ./dendrites/packages.nix;
 
@@ -167,13 +168,14 @@ let
 
   # The component slots (CONTRACTS.md §2, §5). Each is filled by Aoide's
   # `strillix` provider, and by a dxflake provider where dxflake has one. A rice
-  # body names a provider per slot, so all ten must exist here.
+  # body names a provider per slot, so all ten must exist in the merged registry:
+  # nine here, and `wallpaper`, whose registry is Aoide's own (flake.nix's
+  # aoideLanes), so its `skwd-wall` provider comes with it.
   slots = {
     bar.providers.strillix = strillixPart "bar";
     launcher.providers.strillix = strillixPart "launcher";
     powermenu.providers.strillix = strillixPart "powermenu";
     notifications.providers.strillix = strillixPart "notifications";
-    wallpaper.providers.strillix = strillixPart "wallpaper";
     dock.providers.strillix = strillixPart "dock";
     calendar.providers.strillix = strillixPart "calendar";
     switcher.providers.strillix = strillixPart "switcher";
