@@ -68,6 +68,7 @@
     inference.enable = true;
     k3b.enable = true;
     lact.enable = true;
+    dmemcg-booster.enable = true;
     kimi-cli.enable = true;
     nas-mounts.enable = true;
     # Codex + the ChatGPT desktop, from dxflake's own dendrite. This replaces
@@ -307,6 +308,8 @@
   boot = {
     initrd.kernelModules = [ "nvme" ];
     kernelParams = [ "mitigations=off" ];
+    # 7.3 carries the TTM patches dmemcg-booster needs to protect a game's VRAM.
+    kernelPackages = pkgs.linuxPackages_latest;
   };
 
   # Pins stateful-data formats from the first install; do not change it.

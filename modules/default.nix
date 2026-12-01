@@ -95,6 +95,7 @@ let
     compositor = ./dendrites/compositor;
     desktop-hardware = ./dendrites/desktop-hardware.nix;
     direnv = ./dendrites/direnv.nix;
+    dmemcg-booster = ./dendrites/dmemcg-booster;
     fastfetch = ./dendrites/fastfetch;
     ffmpeg = ./dendrites/ffmpeg.nix;
     fcitx5 = ./dendrites/fcitx5.nix;
