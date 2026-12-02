@@ -210,7 +210,24 @@ in
       # which also front their own auth).
       "http://melete.necoconeco.net:8080".extraConfig = ''
         bind 127.0.0.1
-        reverse_proxy http://127.0.0.1:8090
+
+        # weedaq's published price files, for the paper redesign test page
+        # folded at /weedaq/paper: it reads same-origin /data/ and a Rune
+        # app cannot serve files off disk. Same directory and handler as
+        # weedaq.com's /data/ below (already public there), so this sits
+        # in front of the gateway login on purpose. Remove with the test page.
+        handle /data/* {
+          root * /var/www/weedaq
+          file_server {
+            precompressed zstd gzip
+          }
+          encode zstd gzip
+          header Cache-Control "public, max-age=300, stale-while-revalidate=3600"
+        }
+
+        handle {
+          reverse_proxy http://127.0.0.1:8090
+        }
 
 
       '';
