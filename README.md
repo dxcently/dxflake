@@ -61,7 +61,7 @@ dxflake/
 │       ├── openssh.nix · avahi.nix · tailscale.nix     #   plain modules; the `network` aggregation selects them
 │       ├── fastfetch/ cheatsheet/             #   multi-file capabilities
 │       └── _shelved.nix      #   no catalogue line — parked, not deleted
-├── rices/                    # this flake's Strillix rices: rice.nix · theme.json · hyprland.conf · widgets/
+├── rices/                    # this flake's Strillix rices: rice.nix · theme.json · widgets/
 ├── templates/                # copyable example-*.nix, one per authoring role
 ├── tests/selection/          # dxflake's real registry and a real host, composed through habit
 ├── tests/templates/          # proves templates/ still assembles into a real tree
@@ -190,7 +190,7 @@ habit.dendrites.gpu = {
 
 **Change the palette.** `modules/aggregations/shell/palette.nix` is the one source of the sixteen: `modules/dendrites/stylix.nix` reads `.base16` for the Stylix floor, and osaka and chiyo read `.override` for `strillix.theme.override`.
 
-**Change the rice.** A rice is Aoide's shape and lives in `rices/<name>/` (`rice.nix`, `theme.json`, `hyprland.conf`, `widgets/`). A host performs one with `habit.rice.declared = "<name>";` and lists the rices it only builds in under `habit.rice.available`. A new rice is a new directory; `lib.rices.merge` discovers it, so no registry line is needed.
+**Change the rice.** A rice is Aoide's shape and lives in `rices/<name>/` (`rice.nix`, `theme.json`, `widgets/`). A host performs one with `habit.rice.declared = "<name>";` and lists the rices it only builds in under `habit.rice.available`. A new rice is a new directory; `lib.rices.merge` discovers it, so no registry line is needed.
 
 **Shelve.** Strike the catalogue line and rename the file `_foo.nix`. The file sleeps on disk, nothing evaluates it, and no other line changes.
 

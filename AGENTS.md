@@ -247,8 +247,8 @@ to destination.
   its own (`python.nix`), and a package a dendrite owns is installed by that
   dendrite's system half, with no line in the list.
 - **A rice** — a folder under `rices/<name>/` with a `rice.nix` body, a
-  `theme.json`, a `hyprland.conf` and its `widgets/`, in Aoide's rice shape
-  (AOIDE's CONTRACTS §5). The rice is performed by naming it in
+  `theme.json` and its `widgets/`, in Aoide's rice shape (AOIDE's
+  CONTRACTS §5 v3, which has no `hyprland.conf`). The rice is performed by naming it in
   `habit.rice.declared`; it needs Aoide's strillix runtime. The look only; the
   wiring stays in the slots and dendrites.
 - **A shared preference or package fix** — the owning group's `default.nix`,
