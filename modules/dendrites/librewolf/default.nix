@@ -530,6 +530,9 @@
       # hiPrio package, so in the profile's share/applications it replaces the
       # packaged `librewolf.desktop` of the same name — which is the file
       # xdg-open reads on the way to every handoff.
+      # On PATH too, so a login hook can open the browser the same way.
+      home.packages = [ launcher ];
+
       xdg.desktopEntries.librewolf = {
         name = "LibreWolf";
         genericName = "Web Browser";

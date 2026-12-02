@@ -88,10 +88,6 @@
             workspace = "special:scratch";
             layout = "scrolling";
           }
-          {
-            workspace = "special:replay";
-            on_created_empty = "gpu-screen-recorder-gtk";
-          }
         ];
 
         # Keybindings
@@ -218,19 +214,9 @@
             opacity = "0.8 override 0.8 override";
           }
           {
-            name = "vesktop-workspace";
-            match.class = "^([Vv]esktop)$";
-            workspace = "2";
-          }
-          {
             name = "steam-scratch";
             match.class = "^([Ss]team)$";
             workspace = "special:scratch";
-          }
-          {
-            name = "strawberry-magic";
-            match.class = "^([Ss]trawberry)$";
-            workspace = "special:magic";
           }
           {
             name = "obsidian-scratch";

@@ -223,8 +223,8 @@
   #
   # The baked cover above stays the DEFAULT ground that survives a rebuild.
   home-manager.users.${username} = {
-    # SUPER+D sends vesktop to workspace 3 on the vertical HDMI-A-1 panel, which
-    # only osaka has.
+    # LibreWolf opens once at login on workspace 1, through the librewolf
+    # dendrite's launcher so a lock left by a crash is cleared first.
     wayland.windowManager.hyprland.settings = {
       # osaka runs a sideways-T: the horizontal AOC meets the middle of the rotated
       # Samsung. The Samsung is 1080x1920 after transform 3 and stays anchored at
@@ -258,7 +258,6 @@
         {
           workspace = "special:discord";
           monitor = "HDMI-A-1";
-          on_created_empty = "vesktop";
         }
         {
           workspace = "2";
@@ -273,11 +272,11 @@
           layout = "scrolling";
         }
       ];
-      bind = [
+      on = lib.mkAfter [
         {
           _args = [
-            "SUPER + D"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("vesktop", { workspace = "3", monitor = "HDMI-A-1" })'')
+            "hyprland.start"
+            (lib.generators.mkLuaInline ''function() hl.exec_cmd("librewolf-launch --name librewolf", { workspace = "1" }) end'')
           ];
         }
       ];

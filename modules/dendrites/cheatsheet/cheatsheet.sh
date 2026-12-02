@@ -22,7 +22,7 @@ yad --plug=$KEY --tabnum=1 \
   "SUPER + C"             "Clipboard history"                "cliphist | rofi | wl-copy" \
   "SUPER + S"             "Region screenshot to satty"       "pkill hyprpicker; hyprshot -z --raw -m region | satty --filename -" \
   "SUPER + SHIFT + S"     "Output screenshot to satty"       "pkill hyprpicker; hyprshot -z --raw -m output | satty --filename -" \
-  "SUPER + D"             "Vesktop on ws3 / toggle discord"  "vesktop + special:discord" \
+  "SUPER + D"             "Toggle discord"                   "special:discord" \
   "SUPER + Q"             "Kill focused window"              "killactive" \
   "SUPER + V"             "Toggle floating"                  "togglefloating" \
   "SUPER + F"             "Toggle fullscreen"                "fullscreen" \
