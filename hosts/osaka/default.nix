@@ -186,9 +186,9 @@
   # host and chiyo are the same sixteen colours; a host that wants its own
   # accent back states that one slot (`strillix.theme.override.base16.base0F = …`)
   # and the rest stays the palette's.
-  strillix.theme.override = lib.mkIf (config.strillix.rice == "sonata") (
-    import ../../modules/aggregations/shell/palette.nix
-  ).override;
+  strillix.theme.override = lib.mkIf (
+    config.strillix.rice == "sonata"
+  ) (import ../../modules/aggregations/shell/palette.nix).override;
   # sonata is opaque here. It has no terminalOpacity opinion, and Aoide
   # answers "no opinion" with its own 0.86 on every `rice stage`, so the venue
   # states one. Scoped to sonata: a rice with an opinion of its own (cadenza's
@@ -234,20 +234,52 @@
       # survives a DP/HDMI port swap. The AOC runs FreeSync for fullscreen only
       # (vrr 2), so the desktop never flickers.
       monitor = lib.mkAfter [
-        "desc:AOC 24G1WG4 0x000391EC, 1920x1080@144, 0x420, 1, vrr, 2"
-        "desc:Samsung Electric Company C24F390 HCNN907588, 1920x1080@60, 1920x0, 1, transform, 3"
+        {
+          output = "desc:AOC 24G1WG4 0x000391EC";
+          mode = "1920x1080@144";
+          position = "0x420";
+          scale = "1";
+          vrr = 2;
+        }
+        {
+          output = "desc:Samsung Electric Company C24F390 HCNN907588";
+          mode = "1920x1080@60";
+          position = "1920x0";
+          scale = "1";
+          transform = 3;
+        }
       ];
-      workspace = lib.mkAfter [
-        "n, monitor:HDMI-A-1, default:true"
-        "special:discord, monitor:HDMI-A-1, on-created-empty:vesktop"
-        "2, monitor:HDMI-A-1, persistent:true"
+      workspace_rule = lib.mkAfter [
+        {
+          workspace = "n";
+          monitor = "HDMI-A-1";
+          default = true;
+        }
+        {
+          workspace = "special:discord";
+          monitor = "HDMI-A-1";
+          on_created_empty = "vesktop";
+        }
+        {
+          workspace = "2";
+          monitor = "HDMI-A-1";
+          persistent = true;
+        }
         # Every workspace on the vertical monitor uses the scrolling layout. The
         # rule keys off the HDMI-A-1 connector because m[] selectors cannot hold a
         # spaced description.
-        "m[HDMI-A-1], layout:scrolling"
+        {
+          workspace = "m[HDMI-A-1]";
+          layout = "scrolling";
+        }
       ];
       bind = [
-        "SUPER, D, exec, [workspace 3; monitor hdmi-a-1] vesktop"
+        {
+          _args = [
+            "SUPER + D"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("vesktop", { workspace = "3", monitor = "HDMI-A-1" })'')
+          ];
+        }
       ];
     };
     # ANSI bright black is secondary text (e.g. nom's elapsed-time labels).

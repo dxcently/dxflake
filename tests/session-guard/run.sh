@@ -5,8 +5,9 @@
 #              and asserts exactly which commands it issued. The instance lists
 #              are transformations of instances.json — real output, captured off
 #              a live hijack. See README.md.
-#   source     renders every host's hyprland.conf out of the flake and asserts
-#              home-manager's unguarded session lines are not in it. This is the
+#   source     renders every host's hyprland.lua (or a lane's hyprland.conf)
+#              out of the flake and asserts home-manager's unguarded session
+#              lines are not in it. This is the
 #              regression proper: the defect was a default coming back on, not
 #              the script misbehaving.
 #
@@ -100,7 +101,7 @@ if [ "$half" = all ] || [ "$half" = behaviour ]; then
   behave hyprctlEmpty           "$NESTED"  start EMPTY            "$IMPORT"
   behave selfNotListed          "nosuchsig" start "$both"         "$IMPORT"
   behave malformedTime          "$NESTED"  start "$primaryNoTime" "$IMPORT"
-  # exec-shutdown is the sharper edge: closing a nested window must not stop
+  # The shutdown hook is the sharper edge: closing a nested window must not stop
   # the real session's target.
   behave stopFromNested         "$NESTED"  stop  "$both"          "$NOTHING"
   behave stopFromLogin          "$PRIMARY" stop  "$both"          "$STOP"
@@ -109,7 +110,7 @@ if [ "$half" = all ] || [ "$half" = behaviour ]; then
 fi
 
 # ── source ───────────────────────────────────────────────────────────────────
-# Hosts whose hyprland.conf is written by something dxflake does not own, and
+# Hosts whose Hyprland config is written by something dxflake does not own, and
 # so cannot fix without becoming a second writer on the same leaf options (see
 # modules/dendrites/aoide.nix's header for why that is worse than the bug).
 # The exemption is not a mute: a host listed here that comes back CLEAN is a
@@ -121,10 +122,17 @@ if [ "$half" = all ] || [ "$half" = source ]; then
   printf '%-34s %s\n' "SOURCE" "RESULT"; rule
   hosts=$(nix eval --impure --json "$root#nixosConfigurations" --apply builtins.attrNames 2>/dev/null | jq -r '.[]')
   for host in $hosts; do
-    conf=$work/$host.conf
-    if ! nix eval --raw --impure \
-        "$root#nixosConfigurations.$host.config.home-manager.users.khoa.xdg.configFile.\"hypr/hyprland.conf\".text" \
-        > "$conf" 2>"$work/err"; then
+    # hyprland.lua where the host renders Lua (Hyprland 0.57 reads only that),
+    # hyprland.conf where a lane still writes hyprlang.
+    conf=$work/$host.cfg kind=
+    for file in lua conf; do
+      if nix eval --raw --impure \
+          "$root#nixosConfigurations.$host.config.home-manager.users.khoa.xdg.configFile.\"hypr/hyprland.$file\".text" \
+          > "$conf" 2>"$work/err"; then
+        kind=$file; break
+      fi
+    done
+    if [ -z "$kind" ]; then
       # A host with no home-manager hyprland has nothing to regress.
       ok "$host" "no hyprland config"
       continue
@@ -136,16 +144,21 @@ if [ "$half" = all ] || [ "$half" = source ]; then
       *) exemption= ;;
     esac
     clean=yes; why=
-    grep -q 'dbus-update-activation-environment' "$conf" && { clean=no; why="home-manager's unguarded exec-once"; }
-    [ "$clean" = yes ] && grep -q '^exec-shutdown=systemctl' "$conf" && { clean=no; why="bare exec-shutdown stops the real target"; }
+    grep -q 'dbus-update-activation-environment' "$conf" && { clean=no; why="home-manager's unguarded session import"; }
+    [ "$clean" = yes ] && grep -qE '^exec-shutdown=systemctl|systemctl --user stop hyprland-session.target' "$conf" && { clean=no; why="bare shutdown stops the real target"; }
     [ "$clean" = yes ] && ! grep -q 'hypr-session-import start' "$conf" && { clean=no; why="session is never imported at all"; }
     if [ "$clean" = yes ]; then
-      # Ordering: the only exec-once allowed ahead of the import is a plugin
-      # load, which talks to Hyprland's IPC and needs no session environment.
-      before=$(sed -n '/hypr-session-import start/q;/^exec-once=/p' "$conf" | grep -v 'hyprctl plugin load')
+      # Ordering: nothing that needs a session may start ahead of the import.
+      # hyprlang allows a plugin load first, which talks to Hyprland's IPC and
+      # needs no session; Lua loads plugins with hl.plugin.load, not a hook.
+      if [ "$kind" = lua ]; then
+        before=$(grep -F 'hl.on("hyprland.start"' "$conf" | sed '/hypr-session-import start/q' | grep -v 'hypr-session-import start')
+      else
+        before=$(sed -n '/hypr-session-import start/q;/^exec-once=/p' "$conf" | grep -v 'hyprctl plugin load')
+      fi
       [ -n "$before" ] && { clean=no; why="import runs after: $(printf '%s' "$before" | head -1)"; }
     fi
-    [ "$clean" = yes ] && ! grep -q 'hypr-session-import stop' "$conf" && { clean=no; why="exec-shutdown guard is missing"; }
+    [ "$clean" = yes ] && ! grep -q 'hypr-session-import stop' "$conf" && { clean=no; why="shutdown guard is missing"; }
 
     if [ -n "$exemption" ]; then
       if [ "$clean" = yes ]; then

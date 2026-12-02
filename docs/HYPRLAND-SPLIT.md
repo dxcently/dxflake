@@ -158,3 +158,13 @@ The windowrules used to live in `settings.extraConfig`, and `settings` renders
 `extraConfig=` keyword line ahead of them. They now sit in the **top-level**
 `extraConfig` (`types.lines`, emitted raw at the end of the file), byte for
 byte otherwise. The stray keyword is gone.
+
+## The Lua move
+
+Hyprland 0.57 dropped hyprlang, so the owners above write home-manager's Lua
+form now (`configType = "lua"` in the provider; AGENTS.md, "The Hyprland
+split", has the shapes). The rows keep their owners; only the spelling moved:
+`exec-once` is a `hyprland.start` hook, `exec-shutdown` a `hyprland.shutdown`
+hook, `workspace` is `workspace_rule`, `bindm` is a `bind` with
+`{ mouse = true }`, and the windowrule blocks that went to the top-level
+`extraConfig` are `window_rule` entries in `keybinds.nix`.

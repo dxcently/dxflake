@@ -22,6 +22,55 @@
     }:
     let
       aoideQuickshell = osConfig.strillix.quickshell.enable;
+      inherit (lib.generators) mkLuaInline toLua;
+      bind = keys: dsp: {
+        _args = [
+          keys
+          (mkLuaInline dsp)
+        ];
+      };
+      exec = cmd: "hl.dsp.exec_cmd(${toLua { } cmd})";
+      global = name: "hl.dsp.global(${toLua { } "strillix:${name}"})";
+      directions = [
+        {
+          key = "H";
+          dir = "left";
+          x = "-20";
+          y = "0";
+        }
+        {
+          key = "J";
+          dir = "down";
+          x = "0";
+          y = "40";
+        }
+        {
+          key = "K";
+          dir = "up";
+          x = "0";
+          y = "-40";
+        }
+        {
+          key = "L";
+          dir = "right";
+          x = "20";
+          y = "0";
+        }
+      ];
+      specials = [
+        {
+          key = "X";
+          name = "magic";
+        }
+        {
+          key = "Z";
+          name = "scratch";
+        }
+        {
+          key = "D";
+          name = "discord";
+        }
+      ];
     in
     {
       # Its own dependencies, not free-floating membership: the screenshot and
@@ -31,175 +80,164 @@
         hyprpicker
       ];
 
-      wayland.windowManager.hyprland = {
-        settings = {
-          # Workspace Assignments: the shared rules here. A host appends its own
-          # with lib.mkAfter in its file.
-          workspace = [
-            "special:scratch, layout:scrolling"
-            "special:replay, on-created-empty:gpu-screen-recorder-gtk"
-          ];
+      wayland.windowManager.hyprland.settings = {
+        # Workspace Assignments: the shared rules here. A host appends its own
+        # with lib.mkAfter in its file.
+        workspace_rule = [
+          {
+            workspace = "special:scratch";
+            layout = "scrolling";
+          }
+          {
+            workspace = "special:replay";
+            on_created_empty = "gpu-screen-recorder-gtk";
+          }
+        ];
 
-          # Keybindings
-          #
-          # Aoide's summoned surfaces (launcher, dock, wallpaper picker) have no
-          # CLI entry point at all — each registers an appid under hyprland-
-          # global-shortcuts-v1 from inside the running Quickshell process, so
-          # `global, strillix:<name>` is the ONLY way to reach them (the old
-          # `aoide shell launcher`/`dock` commands are unimplemented stubs).
-          # Without these binds the shell would draw a bar and nothing the
-          # keyboard could summon.
-          #
-          # SUPER+SPACE, SUPER+C and SUPER+Tab are the swaps: each is rofi's
-          # here, so the shell takes it over and hands it straight back when
-          # switched off.
-          # The riced clipboard reads cliphist's default database, which the
-          # autostart's `wl-paste --watch cliphist store` fills. SUPER+G, SUPER+W
-          # and SUPER+SHIFT+Escape are additive — unbound here otherwise.
-          bind = [
-            "SUPER, RETURN, exec, kitty"
+        # Keybindings
+        #
+        # Aoide's summoned surfaces (launcher, dock, wallpaper picker) have no
+        # CLI entry point at all — each registers an appid under hyprland-
+        # global-shortcuts-v1 from inside the running Quickshell process, so
+        # `hl.dsp.global("strillix:<name>")` is the ONLY way to reach them (the
+        # old `aoide shell launcher`/`dock` commands are unimplemented stubs).
+        # Without these binds the shell would draw a bar and nothing the
+        # keyboard could summon.
+        #
+        # SUPER+SPACE, SUPER+C and SUPER+Tab are the swaps: each is rofi's
+        # here, so the shell takes it over and hands it straight back when
+        # switched off.
+        # The riced clipboard reads cliphist's default database, which the
+        # autostart's `wl-paste --watch cliphist store` fills. SUPER+G, SUPER+W
+        # and SUPER+SHIFT+Escape are additive — unbound here otherwise.
+        bind = [
+          (bind "SUPER + RETURN" (exec "kitty"))
+        ]
+        ++ (
+          if aoideQuickshell then
+            [
+              (bind "SUPER + SPACE" (global "launcher"))
+              (bind "SUPER + G" (global "dock"))
+              (bind "SUPER + W" (global "wallpaper"))
+              (bind "SUPER + C" (global "clipboard"))
+              (bind "SUPER + SHIFT + Escape" (global "powermenu"))
+              (bind "SUPER + Tab" (global "switcher"))
+            ]
+          else
+            [
+              (bind "SUPER + SPACE" (exec "rofi -show drun"))
+              (bind "SUPER + C" (exec "cliphist list | rofi -dmenu | cliphist decode | wl-copy"))
+              (bind "SUPER + Tab" (exec "rofi -show"))
+            ]
+        )
+        ++ [
+          (bind "SUPER + T" "hl.dsp.exec_cmd(${toLua { } "thunar"}, { float = true })")
+          (bind "SUPER + S" (exec "pkill hyprpicker; hyprshot -z --raw -m region | satty --filename -"))
+          (bind "SUPER + SHIFT + S" (
+            exec "pkill hyprpicker; hyprshot -z --raw -m output | satty --filename -"
+          ))
+          # The binary is the cheatsheet dendrite's, by NAME; a host that does
+          # not select it gets an inert key.
+          (bind "SUPER + B" (exec "cheatsheet"))
+          (bind "SUPER + Q" "hl.dsp.window.close()")
+          (bind "SUPER + V" "hl.dsp.window.float({ action = \"toggle\" })")
+          (bind "SUPER + F" "hl.dsp.window.fullscreen()")
+        ]
+        ++ lib.concatMap (d: [
+          (bind "SUPER + ${d.key}" "hl.dsp.focus({ direction = \"${d.dir}\" })")
+          (bind "SUPER + SHIFT + ${d.key}" "hl.dsp.window.move({ direction = \"${d.dir}\" })")
+          (bind "SUPER + ALT + ${d.key}" "hl.dsp.window.resize({ x = ${d.x}, y = ${d.y}, relative = true })")
+        ]) directions
+        ++ [
+          # Scrolling layout. No-ops on dwindle workspaces.
+          (bind "SUPER + p" "hl.dsp.layout(\"promote\")")
+          (bind "SUPER + comma" "hl.dsp.layout(\"fit visible\")")
+          (bind "SUPER + period" "hl.dsp.layout(\"fit active\")")
+
+          (bind "ALT + Tab" "hl.dsp.focus({ workspace = \"previous\" })")
+        ]
+        ++ lib.concatMap (
+          n:
+          let
+            key = toString (lib.mod n 10);
+          in
+          [
+            (bind "SUPER + ${key}" "hl.dsp.focus({ workspace = ${toString n} })")
+            (bind "SUPER + SHIFT + ${key}" "hl.dsp.window.move({ workspace = ${toString n} })")
           ]
-          ++ (
-            if aoideQuickshell then
-              [
-                "SUPER, SPACE, global, strillix:launcher"
-                "SUPER, G, global, strillix:dock"
-                "SUPER, W, global, strillix:wallpaper"
-                "SUPER, C, global, strillix:clipboard"
-                "SUPER SHIFT, Escape, global, strillix:powermenu"
-                "SUPER, Tab, global, strillix:switcher"
-              ]
-            else
-              [
-                "SUPER, SPACE, exec, rofi -show drun"
-                "SUPER, C, exec, cliphist list | rofi -dmenu | cliphist decode | wl-copy"
-                "SUPER, Tab, exec, rofi -show"
-              ]
-          )
-          ++ [
-            "SUPER, T, exec, [float] thunar"
-            "SUPER, S, exec, pkill hyprpicker; hyprshot -z --raw -m region | satty --filename -"
-            "SUPER SHIFT, S, exec, pkill hyprpicker; hyprshot -z --raw -m output | satty --filename -"
-            # The binary is the cheatsheet dendrite's, by NAME; a host that does
-            # not select it gets an inert key.
-            "SUPER, B, exec, cheatsheet"
-            "SUPER, Q, killactive"
-            "SUPER, V, togglefloating"
-            "SUPER, F, fullscreen"
-            "SUPER, H, movefocus, l"
-            "SUPER, J, movefocus, d"
-            "SUPER, K, movefocus, u"
-            "SUPER, L, movefocus, r"
-            "SUPER SHIFT, H, movewindow, l"
-            "SUPER SHIFT, J, movewindow, d"
-            "SUPER SHIFT, K, movewindow, u"
-            "SUPER SHIFT, L, movewindow, r"
-            "SUPER ALT, H, resizeactive, -20 0"
-            "SUPER ALT, J, resizeactive, 0 40"
-            "SUPER ALT, K, resizeactive, 0 -40"
-            "SUPER ALT, L, resizeactive, 20 0"
-            # Scrolling layout. No-ops on dwindle workspaces.
-            "SUPER, p, layoutmsg, promote"
-            "SUPER, comma, layoutmsg, fit visible"
-            "SUPER, period, layoutmsg, fit active"
+        ) (lib.range 1 10)
+        ++ lib.concatMap (s: [
+          (bind "SUPER + ${s.key}" "hl.dsp.workspace.toggle_special(\"${s.name}\")")
+          (bind "SUPER + SHIFT + ${s.key}" "hl.dsp.window.move({ workspace = \"special:${s.name}\" })")
+        ]) specials
+        ++ [
+          (bind "SUPER + R" "hl.dsp.workspace.toggle_special(\"replay\")")
+          (bind "XF86AudioLowerVolume" (exec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 4%-"))
+          (bind "XF86AudioRaiseVolume" (exec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 4%+"))
+          (bind "XF86AudioMute" (exec "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
+          (bind "XF86AudioMicMute" (exec "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"))
+          (bind "XF86MonBrightnessDown" (exec "brightnessctl s 5%-"))
+          (bind "XF86MonBrightnessUp" (exec "brightnessctl s 5%+"))
 
-            "ALT, Tab, workspace, previous"
-            "SUPER, 1, workspace, 1"
-            "SUPER, 2, workspace, 2"
-            "SUPER, 3, workspace, 3"
-            "SUPER, 4, workspace, 4"
-            "SUPER, 5, workspace, 5"
-            "SUPER, 6, workspace, 6"
-            "SUPER, 7, workspace, 7"
-            "SUPER, 8, workspace, 8"
-            "SUPER, 9, workspace, 9"
-            "SUPER, 0, workspace, 10"
-            "SUPER SHIFT, 1, movetoworkspace, 1"
-            "SUPER SHIFT, 2, movetoworkspace, 2"
-            "SUPER SHIFT, 3, movetoworkspace, 3"
-            "SUPER SHIFT, 4, movetoworkspace, 4"
-            "SUPER SHIFT, 5, movetoworkspace, 5"
-            "SUPER SHIFT, 6, movetoworkspace, 6"
-            "SUPER SHIFT, 7, movetoworkspace, 7"
-            "SUPER SHIFT, 8, movetoworkspace, 8"
-            "SUPER SHIFT, 9, movetoworkspace, 9"
-            "SUPER SHIFT, 0, movetoworkspace, 10"
-            "SUPER, X, togglespecialworkspace, magic"
-            "SUPER, Z, togglespecialworkspace, scratch"
-            "SUPER, D, togglespecialworkspace, discord"
-            "SUPER SHIFT, X, movetoworkspace, special:magic"
-            "SUPER SHIFT, Z, movetoworkspace, special:scratch"
-            "SUPER SHIFT, D, movetoworkspace, special:discord"
-            "SUPER, R, togglespecialworkspace, replay"
-            ", XF86AudioLowerVolume, exec, wpctl set-volume @DEFAULT_AUDIO_SINK@ 4%-"
-            ", XF86AudioRaiseVolume, exec, wpctl set-volume @DEFAULT_AUDIO_SINK@ 4%+"
-            ", XF86AudioMute, exec, wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
-            ", XF86AudioMicMute, exec, wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
-            ", XF86MonBrightnessDown, exec, brightnessctl s 5%-"
-            ", XF86MonBrightnessUp, exec, brightnessctl s 5%+"
-          ];
+          # Move and resize with the mouse.
+          {
+            _args = [
+              "SUPER + mouse:272"
+              (mkLuaInline "hl.dsp.window.drag()")
+              { mouse = true; }
+            ];
+          }
+          {
+            _args = [
+              "SUPER + mouse:273"
+              (mkLuaInline "hl.dsp.window.resize()")
+              { mouse = true; }
+            ];
+          }
+        ];
 
-          bindm = [
-            "SUPER, mouse:272, movewindow"
-            "SUPER, mouse:273, resizewindow"
-          ];
-
-          input = {
-            kb_layout = "us";
-            kb_options = "compose:caps";
-            follow_mouse = 1;
-            sensitivity = 0.8;
-            accel_profile = "flat";
-            force_no_accel = true;
-            touchpad = {
-              natural_scroll = true;
-              middle_button_emulation = true;
-              clickfinger_behavior = true;
-            };
+        config.input = {
+          kb_layout = "us";
+          kb_options = "compose:caps";
+          follow_mouse = 1;
+          sensitivity = 0.8;
+          accel_profile = "flat";
+          force_no_accel = true;
+          touchpad = {
+            natural_scroll = true;
+            middle_button_emulation = true;
+            clickfinger_behavior = true;
           };
         };
 
         # ── Window placement ────────────────────────────────────────────────
-        # These are hyprland 0.56's named-block spelling of `windowrule`, which
-        # hyprlang wants verbatim — so they go through the TOP-LEVEL extraConfig
-        # (`types.lines`, emitted raw at the end of hyprland.conf).
-        #
-        # They used to sit in `settings.extraConfig`, and `settings` renders
-        # `key=value`: every generated hyprland.conf carried a literal, bogus
-        # `extraConfig=` keyword line ahead of them. The rules themselves are
-        # unchanged; only the stray keyword is gone.
-        extraConfig = ''
-          # Using the preferred 'class' and 'title' matching.
-          windowrule {
-            name = windowrule-1
-            opacity = 0.8 override 0.8 override
-            match:title = ^(FL Studio)$
+        window_rule = [
+          {
+            name = "fl-studio-opacity";
+            match.title = "^(FL Studio)$";
+            opacity = "0.8 override 0.8 override";
           }
-
-          windowrule {
-            name = windowrule-2
-            workspace = 2
-            match:class = ^([Vv]esktop)$
+          {
+            name = "vesktop-workspace";
+            match.class = "^([Vv]esktop)$";
+            workspace = "2";
           }
-
-          windowrule {
-            name = windowrule-3
-            workspace = special:scratch
-            match:class = ^([Ss]team)$
+          {
+            name = "steam-scratch";
+            match.class = "^([Ss]team)$";
+            workspace = "special:scratch";
           }
-
-          windowrule {
-            name = windowrule-4
-            workspace = special:magic
-            match:class = ^([Ss]trawberry)$
+          {
+            name = "strawberry-magic";
+            match.class = "^([Ss]trawberry)$";
+            workspace = "special:magic";
           }
-
-          windowrule {
-            name = windowrule-5
-            workspace = special:scratch
-            match:class = ^([Oo]bsidian)$
+          {
+            name = "obsidian-scratch";
+            match.class = "^([Oo]bsidian)$";
+            workspace = "special:scratch";
           }
-        '';
+        ];
       };
     };
 }

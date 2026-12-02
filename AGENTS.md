@@ -308,8 +308,9 @@ system, so "real options" is checked rather than claimed.
 `tests/session-guard/` covers the session handoff (below). Its behavioural half
 runs the shipped guard script against a stubbed `hyprctl`/`systemctl`/`dbus`,
 over instance lists derived from a real `hyprctl instances -j` captured during
-a live nesting; its source half renders every host's `hyprland.conf` out of the
-flake and fails if home-manager's unguarded lines are back. A host the fix
+a live nesting; its source half renders every host's `hyprland.lua` (or a
+lane's `hyprland.conf`) out of the flake and fails if home-manager's unguarded
+lines are back. A host the fix
 cannot reach is named in the runner with its reason and reports `KNOWN` — and
 fails if it ever comes back clean, so the exemption cannot outlive the bug.
 
@@ -352,10 +353,19 @@ folders sit inside.)
 `docs/HYPRLAND-SPLIT.md` maps every old block to the file that owns it now, and
 records which units are independently selectable versus private helpers.
 
-One ordering consequence: `exec-once` is now written from two files, and list
-definitions concatenate in module order. The provider pins its guard entry with
-`lib.mkBefore` so it stays first; `tests/session-guard` asserts that against the
-rendered config.
+The config is Lua. Hyprland 0.57 reads only `hyprland.lua`, so the provider sets
+`configType = "lua"` and every file writes home-manager's Lua form: each
+`settings.<name>` entry renders as an `hl.<name>(…)` call, options sit under
+`settings.config`, `_args` makes a multi-argument call and
+`lib.generators.mkLuaInline` passes raw Lua (a dispatcher such as
+`hl.dsp.exec_cmd(…)`). Hyprland runs the file more than once while it starts,
+so what used to be `exec-once` is a `hyprland.start` hook, never a top-level
+call. `Hyprland --verify-config -c <file>` checks a rendered file.
+
+One ordering consequence: `hyprland.start` hooks are registered from two files,
+list definitions concatenate in module order, and hooks run in registration
+order. The provider pins its guard hook with `lib.mkBefore` so it stays first;
+`tests/session-guard` asserts that against the rendered config.
 
 ## The session handoff
 
@@ -363,7 +373,7 @@ rendered config.
 `modules/dendrites/compositor/hyprland/hyprland.nix`, and the two lines it used
 to write are issued by
 `modules/dendrites/compositor/hyprland/hypr-session-import.sh` instead,
-from `exec-once` and `exec-shutdown`. This is a guard, not a removal: the
+from the `hyprland.start` and `hyprland.shutdown` hooks. This is a guard, not a removal: the
 environment import, the target restart and the stop on exit all still happen,
 and `hyprland-session.target` is re-declared in the dendrite with home-manager's
 own `Unit` block, verbatim.
@@ -376,10 +386,10 @@ same config:
   login Hyprland  ── wayland-1 ── owns hyprland-session.target
         └── terminal
               └── nested Hyprland ── wayland-2
-                    exec-once:     repoints the user manager at wayland-2,
+                    start hook:    repoints the user manager at wayland-2,
                                    stops + restarts the target, and every
                                    service on it follows into the window
-                    exec-shutdown: closing the window stops the REAL target
+                    shutdown hook: closing the window stops the REAL target
 ```
 
 The guard asks Hyprland's own IPC — `hyprctl instances` — whether a live
@@ -396,7 +406,7 @@ and `systemd.extraCommands` splice into the middle of it, so neither can put a
 condition ahead of the part that does the damage. `--all` stays, because
 narrowing the variable set here would change what a normal login exports.
 
-**chiyo is not covered.** Its `hyprland.conf` comes from Aoide's compositor
+**chiyo is not covered.** Its Hyprland config comes from Aoide's compositor
 lane, which carries the same defect and belongs to Fable; the durable fix is
 upstream (in home-manager, ultimately) and reaches dxflake by pin bump. Patching
 it from here would put a second writer on the very leaf options
