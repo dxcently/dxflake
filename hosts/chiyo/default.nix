@@ -32,7 +32,6 @@
     # hyprland behaviour lane (keybinds, input, tiling), and the stylix and
     # compositor lanes (catalogued as aoide-stylix and aoide-compositor).
     quickshell.enable = true;
-    strillix.enable = true;
     dunst.enable = true;
     clipboard.enable = true;
     screenshot.enable = true;

@@ -42,13 +42,12 @@
     aoide.enable = true;
     stylix.enable = true;
     # Aoide's lanes over dxflake's own paint: the Quickshell surface (bar, dock,
-    # launcher, OSD, wallpaper, notifications), the strillix runtime with its
-    # shellbridge, the dunst daemon behind the notifications (the shell aggregation ships only the
+    # launcher, OSD, wallpaper, notifications; the strillix runtime and its
+    # shellbridge arrive through those providers), the dunst daemon behind the notifications (the shell aggregation ships only the
     # package, so no second daemon), and Aoide's stylix lane for colours
     # (the stylix dendrite keeps fonts, cursors, icons). Aoide's compositor lane stays
     # unselected so dxflake's Hyprland is the only compositor writer.
     quickshell.enable = true;
-    strillix.enable = true;
     dunst.enable = true;
     aoide-stylix.enable = true;
     autopsy.enable = true;

@@ -23,7 +23,6 @@
     aoide.enable = true;
     # Aoide's paint carrier, as on chiyo.
     quickshell.enable = true;
-    strillix.enable = true;
     dunst.enable = true;
     clipboard.enable = true;
     screenshot.enable = true;

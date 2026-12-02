@@ -168,7 +168,6 @@
 
       aoideLanes = {
         quickshell = inputs.aoide.nixosModules.quickshell;
-        strillix = inputs.aoide.nixosModules.strillix;
         dunst = inputs.aoide.nixosModules.dunst;
         clipboard = inputs.aoide.nixosModules.clipboard;
         screenshot = inputs.aoide.nixosModules.screenshot;

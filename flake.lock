@@ -39,11 +39,11 @@
         "stylix": "stylix"
       },
       "locked": {
-        "lastModified": 1794617858,
-        "narHash": "sha256-fkBYOGs6c/mt8aJgP9t4wae41Q/4E5eUz+X5e4usqVc=",
+        "lastModified": 1796234406,
+        "narHash": "sha256-grqwJCEELT8G/Sxol7W2E/dZwfuaC1ACqQUBaYfwJ98=",
         "ref": "main",
-        "rev": "c4013658d2f1995b2b03b3ff86f378e28185bcc9",
-        "revCount": 2700,
+        "rev": "e35f03bf62bcb5bb242093bebf296ecf794b2e2d",
+        "revCount": 2703,
         "type": "git",
         "url": "https://github.com/dxcently/Aoide.git"
       },
