@@ -160,6 +160,10 @@ in
       # Scratch static hosting for one-off mockups/demos. Files land in
       # /var/www/tmp by hand; nothing deploys here automatically.
       "tmp.necoconeco.net"
+      # The personal site itself. Static Astro build copied into
+      # /var/www/necoconeco by hand until the site has its own deploy.
+      "necoconeco.net"
+      "www.necoconeco.net"
       # The HTTPS relay of Aoide's mesh: a node with no route home but 443
       # reaches the mail adapter here (aoide-mail-adapter, 127.0.0.1:8712).
       # Cloudflare owns TLS; the adapter signs and verifies each request
@@ -381,6 +385,26 @@ in
 
       '';
 
+      # The personal site, same shape as tmp. Astro builds directory
+      # indexes (/me/index.html), so file_server alone resolves /me/.
+      "http://necoconeco.net:8080".extraConfig = ''
+        bind 127.0.0.1
+
+        root * /var/www/necoconeco
+        file_server
+        encode zstd gzip
+        @html path *.html */
+        header @html Cache-Control "no-cache"
+
+      '';
+
+      "http://www.necoconeco.net:8080".extraConfig = ''
+        bind 127.0.0.1
+
+        redir https://necoconeco.net{uri} 301
+
+      '';
+
       # file_server, not a proxy: 90 prerendered pages, no runtime behind
       # them. The webRoot is a quoted STRING rather than a path literal -- a
       # literal is copied into the nix store at eval, which would put 7.6M of
@@ -422,6 +446,7 @@ in
   systemd.tmpfiles.rules = [
     "d /var/www                     0755 root root - -"
     "d /var/www/tmp                 0755 khoa users - -"
+    "d /var/www/necoconeco          0755 khoa users - -"
     "d /var/www/fau-cyber-wiki-test 0755 khoa users - -"
     "d /var/www/weedaq              0755 khoa users - -"
     "d /var/lib/fau-cyber-wiki      0755 khoa users - -"
