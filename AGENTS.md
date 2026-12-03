@@ -406,13 +406,10 @@ and `systemd.extraCommands` splice into the middle of it, so neither can put a
 condition ahead of the part that does the damage. `--all` stays, because
 narrowing the variable set here would change what a normal login exports.
 
-**chiyo is not covered.** Its Hyprland config comes from Aoide's compositor
-lane, which carries the same defect and belongs to Fable; the durable fix is
-upstream (in home-manager, ultimately) and reaches dxflake by pin bump. Patching
-it from here would put a second writer on the very leaf options
-`modules/dendrites/aoide.nix` documents as a silent-merge trap.
-`tests/session-guard/run.sh` reports it `KNOWN` and will fail the moment the
-exemption stops being true.
+**Every host is covered,** because every desktop host runs this provider.
+Aoide's compositor and hyprland lanes still write `hyprland.conf`, which
+Hyprland 0.57 never reads: a host selecting them starts on Hyprland's own
+generated example config. Select them again only once they write Lua.
 
 ## The Aoide seam
 

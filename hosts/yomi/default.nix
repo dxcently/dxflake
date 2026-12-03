@@ -1,5 +1,6 @@
 # yomi — the borrowed school PC (Strix Halo). Dev tools and a few apps for
-# work, under the same Aoide paint as before it joined dxflake. The machine
+# work, painted as osaka is: Aoide's strillix surfaces over dxflake's own
+# Hyprland, whose config is the Lua that Hyprland 0.57 reads. The machine
 # keeps the name yomi-strix: it sits on the school club's tailnet, and the
 # Minerva ingress your ssh rides reaches it by that name.
 {
@@ -17,21 +18,19 @@
     network.enable = true;
     desktop.enable = true;
     offsec.enable = true;
+    shell = {
+      enable = true;
+      compositor.provider = "hyprland";
+    };
   };
 
   habit.dendrites = {
     aoide.enable = true;
-    # Aoide's paint carrier, as on chiyo.
+    # Aoide's lanes over dxflake's own paint, as on osaka.
+    stylix.enable = true;
     quickshell.enable = true;
     dunst.enable = true;
-    clipboard.enable = true;
-    screenshot.enable = true;
-    hyprland.enable = true;
     aoide-stylix.enable = true;
-    aoide-compositor = {
-      enable = true;
-      provider = "hyprland";
-    };
     lock = {
       enable = true;
       provider = "hyprlock";
@@ -63,7 +62,11 @@
   habit.users.khoa = {
     definition = ../../users/khoa.nix;
     home.enable = true;
-    aggregation.desktop.enable = true;
+    aggregation = {
+      desktop.enable = true;
+      hyprland.enable = true;
+      shell.enable = true;
+    };
     dendrites = {
       pi-coding-agent.enable = true;
       vesktop.enable = true;
