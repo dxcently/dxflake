@@ -390,6 +390,10 @@ in
       "http://necoconeco.net:8080".extraConfig = ''
         bind 127.0.0.1
 
+        # The card is the front page until the piano startpage exists;
+        # 302 so browsers don't cache it past that.
+        redir / /me/ 302
+
         root * /var/www/necoconeco
         file_server
         encode zstd gzip
