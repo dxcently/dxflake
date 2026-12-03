@@ -78,7 +78,6 @@
   "libreoffice" # Writer, Calc, Impress, Draw, Base and Math
   "qbittorrent" # open-source BitTorrent client
   "nicotine-plus" # Soulseek peer-to-peer client
-  "zoom-us" # video conferencing
   "obsidian" # markdown personal knowledge base
   "anki-bin" # spaced repetition flashcards
   "gimp3-with-plugins" # GNU Image Manipulation Program

@@ -223,6 +223,43 @@
             match.class = "^([Oo]bsidian)$";
             workspace = "special:scratch";
           }
+          # Zoom's share controls and its floating video are separate
+          # XWayland windows. They float on every workspace, the way Zoom draws
+          # them on X11, and none of them takes focus from the window being
+          # shared when it appears.
+          {
+            name = "zoom-share-toolbar";
+            match = {
+              class = "^(zoom)$";
+              title = "^(as_toolbar)$";
+            };
+            float = true;
+            pin = true;
+            no_initial_focus = true;
+            border_size = 0;
+            no_shadow = true;
+            no_anim = true;
+          }
+          {
+            name = "zoom-share-preview";
+            match = {
+              class = "^(zoom)$";
+              title = "^(as_preview)$";
+            };
+            float = true;
+            no_initial_focus = true;
+            no_anim = true;
+          }
+          {
+            name = "zoom-float-video";
+            match = {
+              class = "^(zoom)$";
+              title = "^(zoom_linux_float_video_window)$";
+            };
+            float = true;
+            pin = true;
+            no_initial_focus = true;
+          }
         ];
       };
     };

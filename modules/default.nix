@@ -164,6 +164,7 @@ let
     wireshark = ./dendrites/wireshark.nix;
     xserver = ./dendrites/xserver.nix;
     yazi = ./dendrites/yazi.nix;
+    zoom = ./dendrites/zoom.nix;
   };
 
   # The component slots (CONTRACTS.md §2, §5). Each is filled by Aoide's

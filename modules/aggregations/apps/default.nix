@@ -21,7 +21,7 @@
       "libreoffice"
       "qbittorrent"
       "nicotine-plus"
-      "zoom-us"
+      "zoom"
       "obsidian"
       "anki-bin"
       "limusic"
