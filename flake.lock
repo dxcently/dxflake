@@ -262,11 +262,11 @@
     "eidolon-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1794913931,
-        "narHash": "sha256-PRm29MGfoXxGb176pcDSQOYKigwPxY43Rt0qILVkgLA=",
+        "lastModified": 1796430529,
+        "narHash": "sha256-W9wCxCDXrkbH1mWE3S6i8hGs3Lz7b8XBgJC2iNejOPY=",
         "ref": "master",
-        "rev": "4f3d0bce49184e5722197bd37aa265dbd09fc6a1",
-        "revCount": 661,
+        "rev": "e46ab27c0674957faa56879e48478a39e9037064",
+        "revCount": 751,
         "type": "git",
         "url": "https://github.com/noah427/eidolon.git"
       },
@@ -864,11 +864,11 @@
     "melete-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1791500743,
-        "narHash": "sha256-ADeQP/SiTT9IJU4hEjtQQQKoo627WbihoA/VvgSnLLo=",
+        "lastModified": 1794458326,
+        "narHash": "sha256-JQRp7xnlvN2StcyiLJj5C3ft1LUnWoqFO93y63tGdaE=",
         "ref": "master",
-        "rev": "fec7239f6deb096d151aa60850145f9d2ac5d123",
-        "revCount": 684,
+        "rev": "aec377bea739eca8a609037efd4b25053c7de37b",
+        "revCount": 688,
         "type": "git",
         "url": "https://github.com/noah427/melete.git"
       },
@@ -903,11 +903,11 @@
     "mneme-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1792906543,
-        "narHash": "sha256-uyknHybOSPYXHb95yQfW7kzgrk0ukgPgqSlRaqYNbLM=",
+        "lastModified": 1796434321,
+        "narHash": "sha256-o3DUGDEOgBxJX/WYPnKEhpYUx/98syVFSN3qFx3CgOE=",
         "ref": "master",
-        "rev": "007e1341047150222ec95934f42b99c4c7a7e4d0",
-        "revCount": 205,
+        "rev": "1afd026c9ed4a549cc481581603e8065d1a5b7f5",
+        "revCount": 215,
         "type": "git",
         "url": "https://github.com/noah427/mneme.git"
       },
