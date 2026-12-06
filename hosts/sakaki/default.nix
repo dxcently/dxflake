@@ -62,6 +62,7 @@ in
     nas-mounts.enable = true;
     comin.enable = true;
     postgresql.enable = true;
+    radicale.enable = true;
     slskd.enable = true;
     syncthing.enable = true;
     transmission.enable = true;
