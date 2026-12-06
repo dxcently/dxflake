@@ -144,6 +144,7 @@ let
     printing = ./dendrites/printing.nix;
     python = ./dendrites/python.nix;
     qt = ./dendrites/qt.nix;
+    radicale = ./dendrites/radicale.nix;
     ros = ./dendrites/ros.nix;
     satty = ./dendrites/satty.nix;
     security = ./dendrites/security.nix;
