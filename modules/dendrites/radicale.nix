@@ -11,9 +11,6 @@
     services.radicale = {
       enable = true;
       settings = {
-        # Unset, nixpkgs binds loopback only and confines the unit with
-        # IPAddressAllow = "localhost"; the tailnet firewall below is the gate.
-        server.hosts = [ "0.0.0.0:5232" ];
         auth = {
           type = "htpasswd";
           htpasswd_filename = "/etc/radicale/htpasswd";
@@ -22,8 +19,5 @@
         rights.type = "owner_only";
       };
     };
-
-    # Tailnet only: 5232 never enters the global allowedTCPPorts.
-    networking.firewall.interfaces."tailscale0".allowedTCPPorts = [ 5232 ];
   };
 }
