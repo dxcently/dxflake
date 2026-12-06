@@ -171,6 +171,10 @@ in
       # itself, so Caddy adds nothing. It fronts the adapter, never the A2A
       # door (8710, bearer-gated below).
       "aoide.necoconeco.net"
+      # Radicale (CalDAV/CardDAV). Public rather than tailnet-only so a phone
+      # syncs from any network without tailscale. Radicale now binds loopback
+      # only, and its own htpasswd login is the door; Caddy only forwards.
+      "cal.necoconeco.net"
     ];
     # ssh to this box from anywhere, for a node that leaves the LAN (yomi-strix
     # rides it as its Aoide `via`). Straight to sshd, no Caddy; key-only by
@@ -201,6 +205,16 @@ in
       "http://syncthing.necoconeco.net:8080".extraConfig = ''
         bind 127.0.0.1
         reverse_proxy http://127.0.0.1:8384
+
+
+      '';
+
+      # Radicale, bare proxy: its own htpasswd auth is the door, and it binds
+      # loopback only (5232 is on no firewall). A phone's CalDAV client talks
+      # to it through Cloudflare, which owns TLS.
+      "http://cal.necoconeco.net:8080".extraConfig = ''
+        bind 127.0.0.1
+        reverse_proxy http://127.0.0.1:5232
 
 
       '';
