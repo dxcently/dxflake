@@ -581,6 +581,40 @@ in
     };
   };
 
+  # Calendar events as notes in the Magi vault, one note per occurrence from
+  # today through today+14. It reads Radicale's own collection folders instead
+  # of logging in: they are group radicale and umasked 0027, so the unit joins
+  # that group for this run only (khoa is not a member) and a read needs no
+  # credential to store or expire, while nothing here ever writes back.
+  #
+  # The rules that keep the vault safe: a day with no event gets no note at all
+  # rather than an empty one, a note is deleted only while today is inside its
+  # day's range and only if it carries the generated marker, so yesterday's
+  # notes stay as history, and an unreadable or unparseable source aborts the
+  # run before anything is written or deleted.
+  systemd.services.magi-events = {
+    description = "Write one note per calendar event occurrence into the Magi vault";
+    # icalendar parses the items, recurring-ical-events expands RRULE/RDATE/
+    # EXDATE and the overridden instances, so no recurrence maths lives here.
+    path = [ (pkgs.python3.withPackages (p: [ p.icalendar p.recurring-ical-events ])) ];
+    serviceConfig = {
+      Type = "oneshot";
+      User = "khoa";
+      Group = "users";
+      SupplementaryGroups = [ "radicale" ];
+    };
+    script = "python3 ${./magi-events.py}";
+  };
+
+  systemd.timers.magi-events = {
+    description = "Refresh the Magi events notes";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "2min";
+      OnUnitActiveSec = "5min";
+    };
+  };
+
   # hugo builds the wiki. Nothing else on this box uses it, and no other host
   # selects it. It is a catalogue entry generated from modules/dendrites/packages.nix.
   habit.dendrites.hugo.enable = true;
