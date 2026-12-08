@@ -469,6 +469,7 @@ in
     "d /var/www/fau-cyber-wiki-test 0755 khoa users - -"
     "d /var/www/weedaq              0755 khoa users - -"
     "d /var/lib/fau-cyber-wiki      0755 khoa users - -"
+    "d /var/lib/magi-docs-mirror     0755 khoa users - -"
   ];
 
   # Continuous deployment for the wiki. sakaki is outbound-only behind
@@ -520,6 +521,59 @@ in
 
   systemd.timers.fau-cyber-wiki-deploy = {
     description = "Poll origin/main for FAU Cyber Security Club wiki changes";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "2min";
+      OnUnitActiveSec = "5min";
+    };
+  };
+
+  # Read-only docs mirror into the Magi vault. The repo is the authority: this
+  # copies necoconeco's and Aoide's docs/ in ONE direction, so their docs are
+  # readable from Magi. Anything edited in the Magi copy is overwritten on the
+  # next cycle -- edit the repo instead. .obsidian/ is excluded so a repo's own
+  # Obsidian config does not nest inside the vault.
+  #
+  # The checkouts live here, not in ~/projects: like the wiki deploy they are
+  # `reset --hard` to origin every cycle, which is only safe because nothing
+  # ever edits them.
+  systemd.services.magi-docs-mirror = {
+    description = "Copy necoconeco's and Aoide's docs/ into the Magi vault";
+    path = [
+      pkgs.git
+      pkgs.rsync
+    ];
+    serviceConfig = {
+      Type = "oneshot";
+      User = "khoa";
+      Group = "users";
+      WorkingDirectory = "/var/lib/magi-docs-mirror";
+    };
+    script = ''
+      set -euo pipefail
+      # One repo's docs/ into its own Magi folder. The first cycle finds the
+      # tmpfiles dir empty and shallow-clones; every later cycle follows origin's
+      # default branch and resets to it, so the checkout is never stale.
+      mirror() {
+        name="$1"
+        url="$2"
+        if [ ! -d "$name/.git" ]; then
+          git clone --quiet --depth 1 "$url" "$name"
+        else
+          git -C "$name" fetch --quiet --depth 1 origin HEAD
+          git -C "$name" reset --hard --quiet FETCH_HEAD
+        fi
+        mkdir -p "/home/khoa/Magi/11 ⧉ SHARES/$name"
+        rsync -a --delete --exclude .obsidian/ --exclude .mneme/ \
+          "$name/docs/" "/home/khoa/Magi/11 ⧉ SHARES/$name/"
+      }
+      mirror necoconeco https://github.com/dxcently/necoconeco.git
+      mirror Aoide https://github.com/dxcently/Aoide.git
+    '';
+  };
+
+  systemd.timers.magi-docs-mirror = {
+    description = "Refresh the Magi docs mirror from both repos";
     wantedBy = [ "timers.target" ];
     timerConfig = {
       OnBootSec = "2min";
