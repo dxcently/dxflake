@@ -24,10 +24,14 @@ Behaviour worth knowing before editing:
     as history.
   * A day with no event gets no note at all -- never an empty placeholder --
     and a note produced earlier is deleted only while today is inside its
-    `day`, and only if its frontmatter says `generated: "magi-events"`.
+    `day`, only if its frontmatter says `generated: "magi-events"`, and only if
+    its `source` is a source that loaded this run. A source that did not load
+    never deletes anything: its notes are left exactly as they are, and a note
+    from before `source` existed counts as Radicale's.
   * An unreadable or unparseable Radicale aborts the run before anything is
     written or deleted, so a broken export cannot erase the vault's notes. A
-    Canvas that does not load is skipped: Radicale still syncs.
+    Canvas that does not load -- no feed and no cached copy -- is not an error:
+    Canvas notes stay and Radicale still syncs.
   * Canvas writes all-day items as `DTSTART;VALUE=DATE;VALUE=DATE`, the VALUE
     parameter twice over. The pinned icalendar folds the repeat back into one
     parameter and hands back a date, so such an item is all-day without any
@@ -365,15 +369,19 @@ def canvas_notes():
 
 
 def marker_of(path):
-    """The (marked, day) pair of a note on disk, or (False, None)."""
+    """The (marked, day, source) triple of a note on disk.
+
+    A note from before `source` existed counts as Radicale's: Radicale was the
+    only source that wrote one.
+    """
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
             text = handle.read()
     except OSError:
-        return False, None
+        return False, None, RADICALE
     if not text.startswith("---\n"):
-        return False, None
-    marked, day = False, None
+        return False, None, RADICALE
+    marked, day, source = False, None, RADICALE
     for line in text.splitlines()[1:]:
         if line == "---":
             break
@@ -384,13 +392,17 @@ def marker_of(path):
                 day = dt.date.fromisoformat(line[5:].strip().strip('"'))
             except ValueError:
                 day = None
-    return marked, day
+        elif line.startswith("source: "):
+            source = line[8:].strip().strip('"') or RADICALE
+    return marked, day, source
 
 
 def main():
     produced = radicale_notes()
+    loaded = {RADICALE}
     from_canvas = canvas_notes()
     if from_canvas is not None:
+        loaded.add(CANVAS)
         produced.extend(from_canvas)
 
     os.makedirs(TARGET, exist_ok=True)
@@ -422,9 +434,11 @@ def main():
         path = os.path.join(TARGET, name)
         if not name.endswith(".md") or name in wanted or not os.path.isfile(path):
             continue
-        marked, day = marker_of(path)
+        marked, day, source = marker_of(path)
         if not marked or day is None or not TODAY <= day <= LAST_DAY:
             continue  # past notes are history, and unmarked files are not ours
+        if source not in loaded:
+            continue  # that source did not load: its notes are left as they are
         os.remove(path)
         removed += 1
 
