@@ -1,8 +1,9 @@
 # voxtype — dictation. SUPER+ALT+D starts a recording and SUPER+ALT+D again
 # stops it; the words are typed into the focused window. Speech is turned into
 # text on this machine by a Whisper model, which is fetched once by hand:
-# `voxtype setup --download`. Until then the daemon runs and a recording says
-# the model is missing.
+# `voxtype setup --download`. Until the model is there the daemon exits and
+# the service retries every five seconds, so it starts by itself once the
+# download finishes.
 { pkgs, ... }:
 {
   config = {
