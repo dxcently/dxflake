@@ -609,16 +609,14 @@ in
   # next free " (2)", " (3)" name.
   systemd.services.magi-events = {
     description = "Write one note per calendar event occurrence into the Magi vault";
-    # icalendar parses the items, recurring-ical-events expands RRULE/RDATE/
-    # EXDATE and the overridden instances, so no recurrence maths lives here.
-    path = [ (pkgs.python3.withPackages (p: [ p.icalendar p.recurring-ical-events ])) ];
+    # The program is pkgs/magi-events now, not a file beside this host.
     serviceConfig = {
       Type = "oneshot";
       User = "khoa";
       Group = "users";
       SupplementaryGroups = [ "radicale" ];
     };
-    script = "python3 ${./magi-events.py}";
+    script = "${pkgs.callPackage ../../pkgs/magi-events { }}/bin/magi-events";
   };
 
   systemd.timers.magi-events = {
