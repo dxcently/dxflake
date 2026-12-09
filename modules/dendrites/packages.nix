@@ -122,6 +122,9 @@
   "radare2" # reverse-engineering framework (r2)
   "binwalk" # firmware analysis and extraction
 
+  # ── cli ── the command-line kit
+  "tmux" # terminal multiplexer
+
   # ── host-selected ── any host may take any of these
   "soundconverter" # audio format converter
   "udiskie" # automounter for removable media

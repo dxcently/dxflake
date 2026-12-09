@@ -4,7 +4,7 @@
 # Members are ordinary dendrites and packages, deselected with
 # `habit.dendrites.<name>.enable = false`, the way network's are.
 {
-  description = "The command-line kit: git, starship, direnv, fzf, ripgrep and btop.";
+  description = "The command-line kit: git, starship, direnv, fzf, ripgrep, btop and tmux.";
 
   system.members = [
     "git"
@@ -13,5 +13,6 @@
     "fzf"
     "ripgrep"
     "btop"
+    "tmux"
   ];
 }
