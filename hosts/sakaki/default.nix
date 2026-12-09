@@ -583,16 +583,30 @@ in
   };
 
   # Calendar events as notes in the Magi vault, one note per occurrence from
-  # today through today+14. It reads Radicale's own collection folders instead
-  # of logging in: they are group radicale and umasked 0027, so the unit joins
-  # that group for this run only (khoa is not a member) and a read needs no
-  # credential to store or expire, while nothing here ever writes back.
+  # today through today+14, from two read-only sources.
+  #
+  # Radicale's own collection folders, instead of logging in: they are group
+  # radicale and umasked 0027, so the unit joins that group for this run only
+  # (khoa is not a member) and a read needs no credential to store or expire,
+  # while nothing here ever writes back.
+  #
+  # The user's private Canvas calendar feed, whose URL is one line of a 0600
+  # file at ~/.config/magi-events/canvas.url: a credential, read by this unit as
+  # khoa and never logged. The last good copy is cached at
+  # ~/.cache/magi-events/canvas.ics and reused for an hour, so the feed is asked
+  # once an hour rather than on every tick, and a failed fetch falls back to it.
+  # The unit declares no network restriction today, so nothing was needed to
+  # reach it; a missing URL file just means Canvas is skipped.
   #
   # The rules that keep the vault safe: a day with no event gets no note at all
   # rather than an empty one, a note is deleted only while today is inside its
-  # day's range and only if it carries the generated marker, so yesterday's
-  # notes stay as history, and an unreadable or unparseable source aborts the
-  # run before anything is written or deleted.
+  # day's range, only if it carries the generated marker, and only if the source
+  # it names loaded this run -- so a source that failed never deletes, and
+  # yesterday's notes stay as history. An unreadable or unparseable Radicale
+  # aborts the run before anything is written or deleted; a Canvas that loads
+  # nothing leaves its notes exactly as they are while Radicale still syncs. A
+  # file without the marker is never overwritten, so a collision moves to the
+  # next free " (2)", " (3)" name.
   systemd.services.magi-events = {
     description = "Write one note per calendar event occurrence into the Magi vault";
     # icalendar parses the items, recurring-ical-events expands RRULE/RDATE/
