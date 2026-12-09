@@ -619,6 +619,22 @@ in
     script = "${pkgs.callPackage ../../pkgs/magi-events { }}/bin/magi-events";
   };
 
+  # Rerun the generator when Radicale writes, so an edit shows up in seconds; the
+  # timer below stays as the safety net, and is still what refreshes Canvas. Path
+  # units do not recurse: Radicale renames an item into its own calendar's folder
+  # one level below, which this can only see by naming that calendar, an id that
+  # goes stale the first time a new one is made -- so it watches the principal,
+  # where a new calendar does appear. PathChanged is the rename itself; a burst
+  # needs no rate limit, an activating oneshot absorbs it.
+  systemd.paths.magi-events = {
+    description = "Refresh the Magi events notes when Radicale writes";
+    wantedBy = [ "paths.target" ];
+    pathConfig = {
+      PathChanged = [ "/var/lib/radicale/collections/collection-root/khoa" ];
+      Unit = "magi-events.service";
+    };
+  };
+
   systemd.timers.magi-events = {
     description = "Refresh the Magi events notes";
     wantedBy = [ "timers.target" ];
