@@ -54,7 +54,7 @@
     comin.enable = true;
     osaka-builder.enable = true;
     postgresql.enable = true;
-    voxtype.enable = true;
+    handy.enable = true;
   };
 
   habit.users.khoa = {
