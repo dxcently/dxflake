@@ -41,31 +41,21 @@ in
           package = pkgs.maplestory-cursor;
           name = "Maple";
         };
+        # The serif look, with a fixed-width face for terminals and code.
+        # Scalable faces only: Chromium and Electron draw no text in a
+        # bitmap-only face.
         fonts = {
-          # ucs-fonts: Markus Kuhn's X11 misc set, the Unicode-extended
-          # sibling of the `font-misc-misc` faces the xserver closure
-          # already puts on a desktop host. Every face is a pixel bitmap
-          # (.pcf.gz / .otb, 4x6 … 18x18ja/ko), so a point size snaps to
-          # the nearest authored pixel size rather than scaling, and the
-          # family is declared once: all faces answer to `Fixed` — 12x13ja
-          # for the bare family, 7x13 for `Fixed:style=Regular`.
           monospace = {
-            package = pkgs.ucs-fonts;
-            name = "Fixed";
-          };
-          sansSerif = {
-            package = pkgs.ucs-fonts;
-            name = "Fixed";
+            package = pkgs.cm_unicode;
+            name = "CMU Typewriter Text";
           };
           serif = {
-            package = pkgs.ucs-fonts;
-            name = "Fixed";
+            package = pkgs.libertine;
+            name = "Linux Libertine O";
           };
-          sizes = {
-            applications = 14;
-            terminal = 14;
-            desktop = 14;
-            popups = 12;
+          sansSerif = {
+            package = pkgs.libertine;
+            name = "Linux Libertine O";
           };
         };
       };

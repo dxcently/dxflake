@@ -200,21 +200,6 @@
   # then a re-stage of sonata writes Aoide's 0.86.
   strillix.theme.geometry.terminalOpacity = lib.mkIf (config.strillix.rice == "sonata") 1.0;
   stylix.polarity = "dark";
-  # Keep the serif look, with a fixed-width face for terminals and code.
-  stylix.fonts = {
-    monospace = lib.mkForce {
-      package = pkgs.cm_unicode;
-      name = "CMU Typewriter Text";
-    };
-    serif = lib.mkForce {
-      package = pkgs.libertine;
-      name = "Linux Libertine O";
-    };
-    sansSerif = lib.mkForce {
-      package = pkgs.libertine;
-      name = "Linux Libertine O";
-    };
-  };
 
   # ── Host wallpapers ─────────────────────────────────────────────────────
   # The wallpaper picker reads Strillix's `$STRILLIX_ROOT/wallpapers`, a plain

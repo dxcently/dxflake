@@ -203,19 +203,16 @@
           }
 
           /* Room, not a different font. The theme draws its rows for an 11px
-             system font; this desktop's is the 14px bitmap face, and a bitmap
-             keeps its own pixel height whatever size is asked for, so the line
-             box outgrew the row and the bottoms were cut. The font stays the
-             desktop's, and only the two rows that were actually short get more:
-             the bookmarks toolbar (with padding) and the urlbar/searchbar, whose
-             inputs are sized by their content instead of the theme's 23px.
+             system font, and this desktop's is set at 14. The font stays the
+             desktop's, and only two rows get more: the bookmarks toolbar (with
+             padding) and the urlbar/searchbar, whose inputs are sized by their
+             content instead of the theme's 23px.
 
-             Tabs are deliberately NOT in this list. The theme's 12px tab height
-             is fine for the 14px face — rendered in a reproduction of this
-             profile, the tab titles are whole at it — and raising it is worse
-             than useless: a tab taller than the strip it sits in grows upward
-             over the app button, because the strip's own height comes from the
-             theme's other geometry. Leave the tab alone. Chrome only. */
+             Tabs are deliberately NOT in this list. In the horizontal strip,
+             raising the theme's 12px tab height is worse than useless: a tab
+             taller than the strip it sits in grows upward over the app button,
+             because the strip's own height comes from the theme's other
+             geometry. Leave the tab alone. Chrome only. */
           #PersonalToolbar {
             min-height: 32px !important;
             padding-block: 5px !important;
