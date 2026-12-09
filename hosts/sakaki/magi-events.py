@@ -32,6 +32,9 @@ Behaviour worth knowing before editing:
     written or deleted, so a broken export cannot erase the vault's notes. A
     Canvas that does not load -- no feed and no cached copy -- is not an error:
     Canvas notes stay and Radicale still syncs.
+  * A file without the generated marker is somebody else's. It is never
+    overwritten and never deleted, so a wanted name that lands on one moves on
+    to the next free " (2)", " (3)".
   * Canvas writes all-day items as `DTSTART;VALUE=DATE;VALUE=DATE`, the VALUE
     parameter twice over. The pinned icalendar folds the repeat back into one
     parameter and hands back a date, so such an item is all-day without any
@@ -406,12 +409,22 @@ def main():
         produced.extend(from_canvas)
 
     os.makedirs(TARGET, exist_ok=True)
+    # Every note already on disk, read once. A file without the generated
+    # marker is somebody else's: it is never overwritten and never deleted.
+    on_disk = {}
+    for name in sorted(os.listdir(TARGET)):
+        path = os.path.join(TARGET, name)
+        if name.endswith(".md") and os.path.isfile(path):
+            on_disk[name] = marker_of(path)
+    protected = {name for name, (marked, _, _) in on_disk.items() if not marked}
+
     wanted = {}
     for key, name, content in sorted(produced):
         # Two occurrences on one name is normal (two 09:00 standups): number
         # them in the order the sort already fixed, never by directory order.
+        # An unmarked file sitting on the name moves it on to the next number.
         base, counter = name, 2
-        while name in wanted:
+        while name in wanted or name in protected:
             name = base[: -len(".md")] + " (" + str(counter) + ").md"
             counter += 1
         wanted[name] = content
@@ -430,16 +443,14 @@ def main():
         written += 1
 
     removed = 0
-    for name in sorted(os.listdir(TARGET)):
-        path = os.path.join(TARGET, name)
-        if not name.endswith(".md") or name in wanted or not os.path.isfile(path):
+    for name, (marked, day, source) in on_disk.items():
+        if name in wanted or not marked or day is None:
             continue
-        marked, day, source = marker_of(path)
-        if not marked or day is None or not TODAY <= day <= LAST_DAY:
-            continue  # past notes are history, and unmarked files are not ours
+        if not TODAY <= day <= LAST_DAY:
+            continue  # past notes are history
         if source not in loaded:
             continue  # that source did not load: its notes are left as they are
-        os.remove(path)
+        os.remove(os.path.join(TARGET, name))
         removed += 1
 
     print(

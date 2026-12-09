@@ -604,7 +604,9 @@ in
   # it names loaded this run -- so a source that failed never deletes, and
   # yesterday's notes stay as history. An unreadable or unparseable Radicale
   # aborts the run before anything is written or deleted; a Canvas that loads
-  # nothing leaves its notes exactly as they are while Radicale still syncs.
+  # nothing leaves its notes exactly as they are while Radicale still syncs. A
+  # file without the marker is never overwritten, so a collision moves to the
+  # next free " (2)", " (3)" name.
   systemd.services.magi-events = {
     description = "Write one note per calendar event occurrence into the Magi vault";
     # icalendar parses the items, recurring-ical-events expands RRULE/RDATE/
