@@ -65,6 +65,7 @@ in
     radicale.enable = true;
     slskd.enable = true;
     syncthing.enable = true;
+    tmux.enable = true;
     transmission.enable = true;
     snowglobe.enable = true;
   };
