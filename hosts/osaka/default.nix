@@ -61,6 +61,7 @@
       provider = "amd";
     };
     gpu-screen-recorder.enable = true;
+    handy.enable = true;
     lock = {
       enable = true;
       provider = "hyprlock";
