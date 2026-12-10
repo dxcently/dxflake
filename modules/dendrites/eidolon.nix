@@ -288,10 +288,19 @@ in
             Service = {
               Type = "simple";
               # Both servers bind loopback on sakaki, so the harness reaches them
-              # through this tunnel rather than the Cloudflare route. The target is
-              # sakaki's LAN address: it is not in the current tailnet, and the old
-              # name sakaki.tailc27b51.ts.net no longer resolves.
-              ExecStart = "${pkgs.openssh}/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 8000:127.0.0.1:8000 -L 8787:127.0.0.1:8787 192.168.1.202";
+              # through this tunnel rather than the public Cloudflare route. The
+              # target is sakaki's Cloudflare SSH hostname reached with cloudflared,
+              # not its LAN address: the laptop roams off the 192.168.1.x network and
+              # is logged out of the tailnet, so the tunnel is the only stable route.
+              # sakaki.tailc27b51.ts.net no longer resolves and the old LAN address
+              # left the forward dead for 400+ restarts while systemd still said
+              # "active", because Restart=always hides a failing ExecStart.
+              # `%%h` is deliberate: systemd expands `%h` to the user's home
+              # directory in a unit file, which ssh passes to cloudflared as
+              # `--hostname /home/khoa` and the tunnel dies with "Connection
+              # closed by UNKNOWN port 65535". `%%h` unescapes to a literal `%h`
+              # for ssh's ProxyCommand, which is the hostname token it wants.
+              ExecStart = "${pkgs.openssh}/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 8000:127.0.0.1:8000 -L 8787:127.0.0.1:8787 -o \"ProxyCommand=${pkgs.cloudflared}/bin/cloudflared access ssh --hostname %%h\" khoa@sakaki-ssh.necoconeco.net";
               # A roaming laptop drops the route often; the forward is the whole point
               # of the unit, so it comes back on its own.
               Restart = "always";
