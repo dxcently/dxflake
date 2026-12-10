@@ -39,6 +39,11 @@
           htpasswd_filename = "/etc/radicale/htpasswd";
           htpasswd_encryption = "bcrypt";
         };
+        # Radicale runs this one line after every write to storage, in its own
+        # sandbox, and the only path it can write is its state directory; the
+        # rewrite is what sakaki's magi-events.path watches. A hook that exits
+        # non-zero is logged and the client's change still stands.
+        storage.hook = "echo magi-events > /var/lib/radicale/collections/magi-trigger";
       };
       rights = {
         magi = {

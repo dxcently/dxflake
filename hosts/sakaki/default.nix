@@ -609,6 +609,11 @@ in
   # next free " (2)", " (3)" name.
   systemd.services.magi-events = {
     description = "Write one note per calendar event occurrence into the Magi vault";
+    # A sync writes many items, and each one triggers the path unit below;
+    # systemd's default start limit is 5 starts per 10s, and a service that
+    # hits it takes its path unit down with it (systemd.path(5)), so the limit
+    # is off here. The path unit's own trigger limit stays as the guard.
+    startLimitIntervalSec = 0;
     # The program is pkgs/magi-events now, not a file beside this host.
     serviceConfig = {
       Type = "oneshot";
@@ -625,6 +630,20 @@ in
     timerConfig = {
       OnBootSec = "2min";
       OnUnitActiveSec = "5min";
+    };
+  };
+
+  # Radicale's storage hook rewrites a trigger file after every change to a
+  # calendar, and this reruns the generator the moment that write closes -- on
+  # the write that first creates the file too, since systemd fires a
+  # PathChanged watch when the watched path comes into existence. The timer
+  # above stays as the safety net and the Canvas refresher.
+  systemd.paths.magi-events = {
+    description = "Refresh the Magi events notes when Radicale writes";
+    wantedBy = [ "paths.target" ];
+    pathConfig = {
+      PathChanged = "/var/lib/radicale/collections/magi-trigger";
+      Unit = "magi-events.service";
     };
   };
 
