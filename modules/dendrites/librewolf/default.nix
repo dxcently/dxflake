@@ -543,6 +543,7 @@
           "text/xml"
           "application/xhtml+xml"
           "application/vnd.mozilla.xul+xml"
+          "application/pdf"
           "x-scheme-handler/http"
           "x-scheme-handler/https"
         ];
@@ -586,6 +587,9 @@
       # Every web document type, not just http/https/html: xhtml and the
       # x-extension-* aliases were still pointing at zen.desktop, so a saved
       # .xhtml or .shtml file opened in another browser from the file manager.
+      # `application/pdf` is here for the same reason and drifts the same way:
+      # nothing declares it, so a hand-set "always open with" outlives every
+      # rebuild. The browser is the only PDF handler installed.
       home.activation.librewolfDefaultBrowser = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         run ${pkgs.xdg-utils}/bin/xdg-mime default librewolf.desktop \
           x-scheme-handler/http \
@@ -593,6 +597,7 @@
           x-scheme-handler/ftp \
           x-scheme-handler/chrome \
           text/html \
+          application/pdf \
           application/xhtml+xml \
           application/x-extension-htm \
           application/x-extension-html \
