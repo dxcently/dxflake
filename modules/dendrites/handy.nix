@@ -23,14 +23,22 @@
           Install.WantedBy = [ "graphical-session.target" ];
         };
 
-        wayland.windowManager.hyprland.settings.bind = [
-          {
-            _args = [
-              "SUPER + ALT + D"
-              (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("handy --toggle-transcription")'')
-            ];
-          }
-        ];
+        # Handy types the transcript with wtype the moment it is ready, while
+        # SUPER+ALT may still be held: the bind waits for the key to come up, and
+        # share_states = 0 keeps held physical modifiers off wtype's keys, which
+        # would otherwise turn each typed letter into a SUPER+ALT hotkey.
+        wayland.windowManager.hyprland.settings = {
+          config.input.virtualkeyboard.share_states = 0;
+          bind = [
+            {
+              _args = [
+                "SUPER + ALT + D"
+                (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("handy --toggle-transcription")'')
+                { release = true; }
+              ];
+            }
+          ];
+        };
       };
   };
 }
