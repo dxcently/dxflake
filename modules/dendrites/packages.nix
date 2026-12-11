@@ -78,7 +78,6 @@
   "libreoffice" # Writer, Calc, Impress, Draw, Base and Math
   "qbittorrent" # open-source BitTorrent client
   "nicotine-plus" # Soulseek peer-to-peer client
-  "zoom-us" # video conferencing
   "obsidian" # markdown personal knowledge base
   "anki-bin" # spaced repetition flashcards
   "gimp3-with-plugins" # GNU Image Manipulation Program
@@ -122,6 +121,9 @@
   "ghidra" # NSA reverse-engineering suite
   "radare2" # reverse-engineering framework (r2)
   "binwalk" # firmware analysis and extraction
+
+  # ── cli ── the command-line kit
+  "tmux" # terminal multiplexer
 
   # ── host-selected ── any host may take any of these
   "soundconverter" # audio format converter

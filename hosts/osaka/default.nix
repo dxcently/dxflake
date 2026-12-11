@@ -29,6 +29,7 @@
     aoide.enable = true;
     network.enable = true;
     desktop.enable = true;
+    apps.enable = true;
     gaming.enable = true;
     offsec.enable = true;
     shell = {
@@ -41,13 +42,12 @@
     aoide.enable = true;
     stylix.enable = true;
     # Aoide's lanes over dxflake's own paint: the Quickshell surface (bar, dock,
-    # launcher, OSD, wallpaper, notifications), the strillix runtime with its
-    # shellbridge, the dunst daemon behind the notifications (the shell aggregation ships only the
+    # launcher, OSD, wallpaper, notifications; the strillix runtime and its
+    # shellbridge arrive through those providers), the dunst daemon behind the notifications (the shell aggregation ships only the
     # package, so no second daemon), and Aoide's stylix lane for colours
     # (the stylix dendrite keeps fonts, cursors, icons). Aoide's compositor lane stays
     # unselected so dxflake's Hyprland is the only compositor writer.
     quickshell.enable = true;
-    strillix.enable = true;
     dunst.enable = true;
     aoide-stylix.enable = true;
     autopsy.enable = true;
@@ -61,6 +61,7 @@
       provider = "amd";
     };
     gpu-screen-recorder.enable = true;
+    handy.enable = true;
     lock = {
       enable = true;
       provider = "hyprlock";
@@ -68,6 +69,7 @@
     inference.enable = true;
     k3b.enable = true;
     lact.enable = true;
+    dmemcg-booster.enable = true;
     kimi-cli.enable = true;
     nas-mounts.enable = true;
     # Codex + the ChatGPT desktop, from dxflake's own dendrite. This replaces
@@ -91,6 +93,7 @@
     # The person, not the machine: these groups contribute home halves.
     aggregation = {
       desktop.enable = true;
+      apps.enable = true;
       # The Hyprland-only half of the desktop (keybinds, decoration, autostart,
       # hyprglass). Separate from `shell` so a host on another compositor never
       # evaluates it — see modules/aggregations/hyprland/default.nix.
@@ -183,9 +186,9 @@
   # host and chiyo are the same sixteen colours; a host that wants its own
   # accent back states that one slot (`strillix.theme.override.base16.base0F = …`)
   # and the rest stays the palette's.
-  strillix.theme.override = lib.mkIf (config.strillix.rice == "sonata") (
-    import ../../modules/aggregations/shell/palette.nix
-  ).override;
+  strillix.theme.override = lib.mkIf (
+    config.strillix.rice == "sonata"
+  ) (import ../../modules/aggregations/shell/palette.nix).override;
   # sonata is opaque here. It has no terminalOpacity opinion, and Aoide
   # answers "no opinion" with its own 0.86 on every `rice stage`, so the venue
   # states one. Scoped to sonata: a rice with an opinion of its own (cadenza's
@@ -197,21 +200,6 @@
   # then a re-stage of sonata writes Aoide's 0.86.
   strillix.theme.geometry.terminalOpacity = lib.mkIf (config.strillix.rice == "sonata") 1.0;
   stylix.polarity = "dark";
-  # Keep the serif look, with a fixed-width face for terminals and code.
-  stylix.fonts = {
-    monospace = lib.mkForce {
-      package = pkgs.cm_unicode;
-      name = "CMU Typewriter Text";
-    };
-    serif = lib.mkForce {
-      package = pkgs.libertine;
-      name = "Linux Libertine O";
-    };
-    sansSerif = lib.mkForce {
-      package = pkgs.libertine;
-      name = "Linux Libertine O";
-    };
-  };
 
   # ── Host wallpapers ─────────────────────────────────────────────────────
   # The wallpaper picker reads Strillix's `$STRILLIX_ROOT/wallpapers`, a plain
@@ -220,8 +208,8 @@
   #
   # The baked cover above stays the DEFAULT ground that survives a rebuild.
   home-manager.users.${username} = {
-    # SUPER+D sends vesktop to workspace 3 on the vertical HDMI-A-1 panel, which
-    # only osaka has.
+    # LibreWolf opens once at login on workspace 1, through the librewolf
+    # dendrite's launcher so a lock left by a crash is cleared first.
     wayland.windowManager.hyprland.settings = {
       # osaka runs a sideways-T: the horizontal AOC meets the middle of the rotated
       # Samsung. The Samsung is 1080x1920 after transform 3 and stays anchored at
@@ -231,20 +219,51 @@
       # survives a DP/HDMI port swap. The AOC runs FreeSync for fullscreen only
       # (vrr 2), so the desktop never flickers.
       monitor = lib.mkAfter [
-        "desc:AOC 24G1WG4 0x000391EC, 1920x1080@144, 0x420, 1, vrr, 2"
-        "desc:Samsung Electric Company C24F390 HCNN907588, 1920x1080@60, 1920x0, 1, transform, 3"
+        {
+          output = "desc:AOC 24G1WG4 0x000391EC";
+          mode = "1920x1080@144";
+          position = "0x420";
+          scale = "1";
+          vrr = 2;
+        }
+        {
+          output = "desc:Samsung Electric Company C24F390 HCNN907588";
+          mode = "1920x1080@60";
+          position = "1920x0";
+          scale = "1";
+          transform = 3;
+        }
       ];
-      workspace = lib.mkAfter [
-        "n, monitor:HDMI-A-1, default:true"
-        "special:discord, monitor:HDMI-A-1, on-created-empty:vesktop"
-        "2, monitor:HDMI-A-1, persistent:true"
+      workspace_rule = lib.mkAfter [
+        {
+          workspace = "n";
+          monitor = "HDMI-A-1";
+          default = true;
+        }
+        {
+          workspace = "special:discord";
+          monitor = "HDMI-A-1";
+        }
+        {
+          workspace = "2";
+          monitor = "HDMI-A-1";
+          persistent = true;
+        }
         # Every workspace on the vertical monitor uses the scrolling layout. The
         # rule keys off the HDMI-A-1 connector because m[] selectors cannot hold a
         # spaced description.
-        "m[HDMI-A-1], layout:scrolling"
+        {
+          workspace = "m[HDMI-A-1]";
+          layout = "scrolling";
+        }
       ];
-      bind = [
-        "SUPER, D, exec, [workspace 3; monitor hdmi-a-1] vesktop"
+      on = lib.mkAfter [
+        {
+          _args = [
+            "hyprland.start"
+            (lib.generators.mkLuaInline ''function() hl.exec_cmd("librewolf-launch --name librewolf", { workspace = "1" }) end'')
+          ];
+        }
       ];
     };
     # ANSI bright black is secondary text (e.g. nom's elapsed-time labels).
@@ -270,32 +289,20 @@
     };
   };
   dx.nas-mounts.mounts."/mnt/kaori-media".export = "/volume1/media";
-  # Two upstream package fixes for this nixpkgs pin. Osaka is
-  # the only consumer of either package, so the overlay lives here rather
-  # than in nucleus.
+  # An upstream package fix for this nixpkgs pin. Osaka is the only
+  # consumer, so the overlay lives here rather than in nucleus.
   #
   # soundconverter 4.0.6 breaks under Python 3.14 (tests/test.py does
   # args[1:] on a None argv); skip the install-check.
-  #
-  # udiskie 2.7.0 reads binary kernel-keyring payloads through
-  # ctypes' NUL-terminated `buffer.value`, which truncates key IDs at an
-  # embedded NUL and makes the array parser fail intermittently. Keep the
-  # full test suite and return exactly the bytes reported by keyctl.
   nixpkgs.overlays = [
     (final: prev: {
       soundconverter = prev.soundconverter.overrideAttrs (_: {
         doInstallCheck = false;
       });
-      udiskie = prev.udiskie.overridePythonAttrs (old: {
-        postPatch = (old.postPatch or "") + ''
-          substituteInPlace udiskie/keyutils.py \
-            --replace-fail 'return buffer.value' 'return buffer.raw[:ret]'
-        '';
-      });
     })
   ];
   # This host's own additions to the shared list. The overlay above fixes
-  # two of them; both fixes are host-local, so they stay here.
+  # one of them, host-locally.
   habit.dendrites.soundconverter.enable = true;
   habit.dendrites.udiskie.enable = true;
   habit.dendrites.filezilla.enable = true;
@@ -307,6 +314,8 @@
   boot = {
     initrd.kernelModules = [ "nvme" ];
     kernelParams = [ "mitigations=off" ];
+    # 7.3 carries the TTM patches dmemcg-booster needs to protect a game's VRAM.
+    kernelPackages = pkgs.linuxPackages_latest;
   };
 
   # Pins stateful-data formats from the first install; do not change it.

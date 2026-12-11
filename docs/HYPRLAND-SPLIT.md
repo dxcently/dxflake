@@ -35,7 +35,7 @@ imports the single dendrite (`hyprlock`) it still wants.
 | `settings.extraConfig` windowrules 1-6            | 186-233 | `compositor/hyprland/keybinds.nix`   |
 | `workspace` (shared rules)                        | 235-262 | `compositor/hyprland/keybinds.nix`   |
 | `workspace` (a host's rules)                      | 235-262 | `hosts/<host>/default.nix`, after the shared rules |
-| `bind`, `bindm`                                   | 264-344 | `compositor/hyprland/keybinds.nix`; the SUPER+D vesktop bind is `hosts/osaka/default.nix` |
+| `bind`, `bindm`                                   | 264-344 | `compositor/hyprland/keybinds.nix` |
 | `input`                                           | 346-358 | `compositor/hyprland/keybinds.nix`   |
 | `hyprshot`, `hyprpicker` packages                 | 78-79   | `compositor/hyprland/keybinds.nix`   |
 | `general` (incl. theme borders)                  | 360-368 | `compositor/hyprland/decoration.nix` |
@@ -158,3 +158,13 @@ The windowrules used to live in `settings.extraConfig`, and `settings` renders
 `extraConfig=` keyword line ahead of them. They now sit in the **top-level**
 `extraConfig` (`types.lines`, emitted raw at the end of the file), byte for
 byte otherwise. The stray keyword is gone.
+
+## The Lua move
+
+Hyprland 0.57 dropped hyprlang, so the owners above write home-manager's Lua
+form now (`configType = "lua"` in the provider; AGENTS.md, "The Hyprland
+split", has the shapes). The rows keep their owners; only the spelling moved:
+`exec-once` is a `hyprland.start` hook, `exec-shutdown` a `hyprland.shutdown`
+hook, `workspace` is `workspace_rule`, `bindm` is a `bind` with
+`{ mouse = true }`, and the windowrule blocks that went to the top-level
+`extraConfig` are `window_rule` entries in `keybinds.nix`.

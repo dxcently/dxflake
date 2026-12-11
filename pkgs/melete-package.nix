@@ -1,6 +1,8 @@
 {
   lib,
   rustPlatform,
+  pkg-config,
+  sqlite,
   src,
 }:
 
@@ -61,6 +63,11 @@ rustPlatform.buildRustPackage {
     # a bare `sudo nixos-rebuild` — root has no GitHub credentials.
     allowBuiltinFetchGit = true;
   };
+
+  # nixpkgs' cargo hook sets LIBSQLITE3_SYS_USE_PKG_CONFIG, which overrides
+  # rusqlite's `bundled` feature, so the system sqlite has to be present.
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [ sqlite ];
 
   # Upstream CI owns the test suite; this build exists to produce the binary
   # this host runs.

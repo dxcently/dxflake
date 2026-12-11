@@ -62,8 +62,10 @@ in
     nas-mounts.enable = true;
     comin.enable = true;
     postgresql.enable = true;
+    radicale.enable = true;
     slskd.enable = true;
     syncthing.enable = true;
+    tmux.enable = true;
     transmission.enable = true;
     snowglobe.enable = true;
   };
@@ -160,12 +162,20 @@ in
       # Scratch static hosting for one-off mockups/demos. Files land in
       # /var/www/tmp by hand; nothing deploys here automatically.
       "tmp.necoconeco.net"
+      # The personal site itself. Static Astro build copied into
+      # /var/www/necoconeco by hand until the site has its own deploy.
+      "necoconeco.net"
+      "www.necoconeco.net"
       # The HTTPS relay of Aoide's mesh: a node with no route home but 443
       # reaches the mail adapter here (aoide-mail-adapter, 127.0.0.1:8712).
       # Cloudflare owns TLS; the adapter signs and verifies each request
       # itself, so Caddy adds nothing. It fronts the adapter, never the A2A
       # door (8710, bearer-gated below).
       "aoide.necoconeco.net"
+      # Radicale (CalDAV/CardDAV). Public rather than tailnet-only so a phone
+      # syncs from any network without tailscale. Radicale now binds loopback
+      # only, and its own htpasswd login is the door; Caddy only forwards.
+      "cal.necoconeco.net"
     ];
     # ssh to this box from anywhere, for a node that leaves the LAN (yomi-strix
     # rides it as its Aoide `via`). Straight to sshd, no Caddy; key-only by
@@ -200,6 +210,16 @@ in
 
       '';
 
+      # Radicale, bare proxy: its own htpasswd auth is the door, and it binds
+      # loopback only (5232 is on no firewall). A phone's CalDAV client talks
+      # to it through Cloudflare, which owns TLS.
+      "http://cal.necoconeco.net:8080".extraConfig = ''
+        bind 127.0.0.1
+        reverse_proxy http://127.0.0.1:5232
+
+
+      '';
+
       # Melete's own app gateway -- native /login + session cookie, one
       # login for every app it fronts (scheduler-graph today; more of
       # Melete's built-in apps can join apps.gateway_apps later, folded
@@ -210,7 +230,24 @@ in
       # which also front their own auth).
       "http://melete.necoconeco.net:8080".extraConfig = ''
         bind 127.0.0.1
-        reverse_proxy http://127.0.0.1:8090
+
+        # weedaq's published price files, for the paper redesign test page
+        # folded at /weedaq/paper: it reads same-origin /data/ and a Rune
+        # app cannot serve files off disk. Same directory and handler as
+        # weedaq.com's /data/ below (already public there), so this sits
+        # in front of the gateway login on purpose. Remove with the test page.
+        handle /data/* {
+          root * /var/www/weedaq
+          file_server {
+            precompressed zstd gzip
+          }
+          encode zstd gzip
+          header Cache-Control "public, max-age=300, stale-while-revalidate=3600"
+        }
+
+        handle {
+          reverse_proxy http://127.0.0.1:8090
+        }
 
 
       '';
@@ -364,6 +401,30 @@ in
 
       '';
 
+      # The personal site, same shape as tmp. Astro builds directory
+      # indexes (/me/index.html), so file_server alone resolves /me/.
+      "http://necoconeco.net:8080".extraConfig = ''
+        bind 127.0.0.1
+
+        # The card is the front page until the piano startpage exists;
+        # 302 so browsers don't cache it past that.
+        redir / /me/ 302
+
+        root * /var/www/necoconeco
+        file_server
+        encode zstd gzip
+        @html path *.html */
+        header @html Cache-Control "no-cache"
+
+      '';
+
+      "http://www.necoconeco.net:8080".extraConfig = ''
+        bind 127.0.0.1
+
+        redir https://necoconeco.net{uri} 301
+
+      '';
+
       # file_server, not a proxy: 90 prerendered pages, no runtime behind
       # them. The webRoot is a quoted STRING rather than a path literal -- a
       # literal is copied into the nix store at eval, which would put 7.6M of
@@ -405,9 +466,11 @@ in
   systemd.tmpfiles.rules = [
     "d /var/www                     0755 root root - -"
     "d /var/www/tmp                 0755 khoa users - -"
+    "d /var/www/necoconeco          0755 khoa users - -"
     "d /var/www/fau-cyber-wiki-test 0755 khoa users - -"
     "d /var/www/weedaq              0755 khoa users - -"
     "d /var/lib/fau-cyber-wiki      0755 khoa users - -"
+    "d /var/lib/magi-docs-mirror     0755 khoa users - -"
   ];
 
   # Continuous deployment for the wiki. sakaki is outbound-only behind
@@ -463,6 +526,132 @@ in
     timerConfig = {
       OnBootSec = "2min";
       OnUnitActiveSec = "5min";
+    };
+  };
+
+  # Read-only docs mirror into the Magi vault. The repo is the authority: this
+  # copies necoconeco's and Aoide's docs/ in ONE direction, so their docs are
+  # readable from Magi. Anything edited in the Magi copy is overwritten on the
+  # next cycle -- edit the repo instead. .obsidian/ is excluded so a repo's own
+  # Obsidian config does not nest inside the vault.
+  #
+  # The checkouts live here, not in ~/projects: like the wiki deploy they are
+  # `reset --hard` to origin every cycle, which is only safe because nothing
+  # ever edits them.
+  systemd.services.magi-docs-mirror = {
+    description = "Copy necoconeco's and Aoide's docs/ into the Magi vault";
+    path = [
+      pkgs.git
+      pkgs.rsync
+    ];
+    serviceConfig = {
+      Type = "oneshot";
+      User = "khoa";
+      Group = "users";
+      WorkingDirectory = "/var/lib/magi-docs-mirror";
+    };
+    script = ''
+      set -euo pipefail
+      # One repo's docs/ into its own Magi folder. The first cycle finds the
+      # tmpfiles dir empty and shallow-clones; every later cycle follows origin's
+      # default branch and resets to it, so the checkout is never stale.
+      mirror() {
+        name="$1"
+        url="$2"
+        if [ ! -d "$name/.git" ]; then
+          git clone --quiet --depth 1 "$url" "$name"
+        else
+          git -C "$name" fetch --quiet --depth 1 origin HEAD
+          git -C "$name" reset --hard --quiet FETCH_HEAD
+        fi
+        mkdir -p "/home/khoa/Magi/11 ⧉ SHARES/$name"
+        rsync -a --delete --exclude .obsidian/ --exclude .mneme/ \
+          "$name/docs/" "/home/khoa/Magi/11 ⧉ SHARES/$name/"
+      }
+      mirror necoconeco https://github.com/dxcently/necoconeco.git
+      mirror Aoide https://github.com/dxcently/Aoide.git
+    '';
+  };
+
+  systemd.timers.magi-docs-mirror = {
+    description = "Refresh the Magi docs mirror from both repos";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "2min";
+      OnUnitActiveSec = "5min";
+    };
+  };
+
+  # Calendar events as notes in the Magi vault, one note per occurrence from
+  # today through today+14, from two read-only sources.
+  #
+  # Radicale's own collection folders, instead of logging in: they are group
+  # radicale and umasked 0027, so the unit joins that group for this run only
+  # (khoa is not a member) and a read needs no credential to store or expire,
+  # while nothing here ever writes back.
+  #
+  # The user's private Canvas calendar feed, whose URL is one line of a 0600
+  # file at ~/.config/magi-events/canvas.url: a credential, read by this unit as
+  # khoa and never logged. The last good copy is cached at
+  # ~/.cache/magi-events/canvas.ics and reused for an hour, so the feed is asked
+  # once an hour rather than on every tick, and a failed fetch falls back to it.
+  # The unit declares no network restriction today, so nothing was needed to
+  # reach it; a missing URL file just means Canvas is skipped.
+  #
+  # The rules that keep the vault safe: a day with no event gets no note at all
+  # rather than an empty one, a note is deleted only while today is inside its
+  # day's range, only if it carries the generated marker, and only if the source
+  # it names loaded this run -- so a source that failed never deletes, and
+  # yesterday's notes stay as history. An unreadable or unparseable Radicale
+  # aborts the run before anything is written or deleted; a Canvas that loads
+  # nothing leaves its notes exactly as they are while Radicale still syncs. A
+  # file without the marker is never overwritten, so a collision moves to the
+  # next free " (2)", " (3)" name.
+  #
+  # The same two sources are exported beside the notes as plain calendar files,
+  # `02 ◇ BALTHASAR/Calendar/`: one `.ics` per Radicale collection, named for its
+  # displayname and holding every VEVENT it stores (a series and its overrides
+  # together) with the VTIMEZONEs they name, and `canvas.ics` as the feed
+  # arrived. A VTODO-only calendar writes no file, a file is rewritten only when
+  # its bytes changed, and only a file carrying this generator's PRODID is ever
+  # removed -- so nothing else in that folder is touched.
+  systemd.services.magi-events = {
+    description = "Write calendar events into the Magi vault, as notes and as .ics files";
+    # A sync writes many items, and each one triggers the path unit below;
+    # systemd's default start limit is 5 starts per 10s, and a service that
+    # hits it takes its path unit down with it (systemd.path(5)), so the limit
+    # is off here. The path unit's own trigger limit stays as the guard.
+    startLimitIntervalSec = 0;
+    # The program is pkgs/magi-events now, not a file beside this host.
+    serviceConfig = {
+      Type = "oneshot";
+      User = "khoa";
+      Group = "users";
+      SupplementaryGroups = [ "radicale" ];
+    };
+    script = "${pkgs.callPackage ../../pkgs/magi-events { }}/bin/magi-events";
+  };
+
+  systemd.timers.magi-events = {
+    description = "Refresh the Magi events notes";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "2min";
+      OnUnitActiveSec = "5min";
+    };
+  };
+
+  # Radicale's storage hook rewrites a trigger file after every change to a
+  # calendar, and this reruns the generator the moment that write closes -- on
+  # the write that first creates the file too, since systemd fires a
+  # PathChanged watch when the watched path comes into existence. The timer
+  # above stays as the safety net and the Canvas refresher.
+  systemd.paths.magi-events = {
+    description = "Refresh the Magi events notes when Radicale writes";
+    wantedBy = [ "paths.target" ];
+    pathConfig = {
+      PathChanged = "/var/lib/radicale/collections/magi-trigger";
+      Unit = "magi-events.service";
     };
   };
 

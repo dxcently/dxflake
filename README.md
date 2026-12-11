@@ -61,7 +61,7 @@ dxflake/
 │       ├── openssh.nix · avahi.nix · tailscale.nix     #   plain modules; the `network` aggregation selects them
 │       ├── fastfetch/ cheatsheet/             #   multi-file capabilities
 │       └── _shelved.nix      #   no catalogue line — parked, not deleted
-├── rices/                    # this flake's Strillix rices: rice.nix · theme.json · hyprland.conf · widgets/
+├── rices/                    # this flake's Strillix rices: rice.nix · theme.json · widgets/
 ├── templates/                # copyable example-*.nix, one per authoring role
 ├── tests/selection/          # dxflake's real registry and a real host, composed through habit
 ├── tests/templates/          # proves templates/ still assembles into a real tree
@@ -190,7 +190,7 @@ habit.dendrites.gpu = {
 
 **Change the palette.** `modules/aggregations/shell/palette.nix` is the one source of the sixteen: `modules/dendrites/stylix.nix` reads `.base16` for the Stylix floor, and osaka and chiyo read `.override` for `strillix.theme.override`.
 
-**Change the rice.** A rice is Aoide's shape and lives in `rices/<name>/` (`rice.nix`, `theme.json`, `hyprland.conf`, `widgets/`). A host performs one with `habit.rice.declared = "<name>";` and lists the rices it only builds in under `habit.rice.available`. A new rice is a new directory; `lib.rices.merge` discovers it, so no registry line is needed.
+**Change the rice.** A rice is Aoide's shape and lives in `rices/<name>/` (`rice.nix`, `theme.json`, `widgets/`). A host performs one with `habit.rice.declared = "<name>";` and lists the rices it only builds in under `habit.rice.available`. A new rice is a new directory; `lib.rices.merge` discovers it, so no registry line is needed.
 
 **Shelve.** Strike the catalogue line and rename the file `_foo.nix`. The file sleeps on disk, nothing evaluates it, and no other line changes.
 
@@ -447,7 +447,7 @@ An **aggregation** is a directory under `modules/aggregations/`, and its `defaul
 
 Discovery finds it by directory name; nothing imports it until a host or a user selects it. Members are catalogue names, so they stay where they live under `modules/dendrites/` rather than moving under the group. Each `providers` key becomes a `<name>.provider` option on this aggregation, in that scope — `null` demands a choice, a string is a default a host may override. A half that does not apply is left out; `gaming` has no `home` at all.
 
-What an aggregation **installs** is membership too. A package that needs no configuration is one line of `modules/dendrites/packages.nix`, a plain list of `pkgs` attribute paths. `modules/default.nix` turns each line into a catalogue entry named by the path's last segment (`kdePackages.filelight` is `filelight`), so a package is selected like any dendrite: `desktop`, `shell` and `gaming` name theirs in `system.members`, and a host selects anything it alone wants with `habit.dendrites.<name>.enable = true`. A package with a dendrite of its own (`bash`, `kitty`, `satty`) is installed by that dendrite's system half and has no line in the list. A package that needs configuration, such as the Jupyter environment, is a dendrite too (`python.nix`).
+What an aggregation **installs** is membership too. A package that needs no configuration is one line of `modules/dendrites/packages.nix`, a plain list of `pkgs` attribute paths. `modules/default.nix` turns each line into a catalogue entry named by the path's last segment (`kdePackages.filelight` is `filelight`), so a package is selected like any dendrite: `desktop`, `apps`, `shell` and `gaming` name theirs in `system.members`, and a host selects anything it alone wants with `habit.dendrites.<name>.enable = true`. A package with a dendrite of its own (`bash`, `kitty`, `satty`) is installed by that dendrite's system half and has no line in the list. A package that needs configuration, such as the Jupyter environment, is a dendrite too (`python.nix`).
 
 A host that wants one of those packages writes one line:
 

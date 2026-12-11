@@ -5,8 +5,8 @@
 # host-specific question in the whole Hyprland stack, and answering it
 # differently should not mean forking the compositor.
 #
-# The guarded session handoff is NOT here. It is an `exec-once` too, but it is
-# the compositor's own bootstrap and must run FIRST — see
+# The guarded session handoff is NOT here. It is a `hyprland.start` hook too,
+# but it is the compositor's own bootstrap and must run FIRST — see
 # modules/dendrites/compositor/hyprland/hyprland.nix, which pins it with
 # `lib.mkBefore` ahead of everything in this list. tests/session-guard asserts
 # that ordering against the rendered config, so it cannot drift back.
@@ -42,20 +42,33 @@
       # its two `img` calls: nothing else drives it, and a daemon with no image
       # to hold is just a process sitting on the Quickshell wallpaper surface's
       # output.
-      wayland.windowManager.hyprland.settings."exec-once" = [
-        "systemctl --user start hyprpolkitagent"
-        "nm-applet --indicator"
-        "systemd"
-      ]
-      ++ lib.optionals (!aoideQuickshell) [
-        "awww-daemon"
-        "awww img -o DP-1 ~/dxflake/wallpapers/hero.webp"
-        "waybar"
-      ]
-      ++ [
-        "wl-paste --type text --watch cliphist store"
-        "wl-paste --type image --watch cliphist store"
-        "fcitx5"
-      ];
+      #
+      # One `hyprland.start` hook per program, registered after the provider's
+      # session handoff, so each runs once per session and in this order.
+      wayland.windowManager.hyprland.settings.on =
+        map
+          (cmd: {
+            _args = [
+              "hyprland.start"
+              (lib.generators.mkLuaInline "function() hl.exec_cmd(${lib.generators.toLua { } cmd}) end")
+            ];
+          })
+          (
+            [
+              "systemctl --user start hyprpolkitagent"
+              "nm-applet --indicator"
+              "systemd"
+            ]
+            ++ lib.optionals (!aoideQuickshell) [
+              "awww-daemon"
+              "awww img -o DP-1 ~/dxflake/wallpapers/hero.webp"
+              "waybar"
+            ]
+            ++ [
+              "wl-paste --type text --watch cliphist store"
+              "wl-paste --type image --watch cliphist store"
+              "fcitx5"
+            ]
+          );
     };
 }

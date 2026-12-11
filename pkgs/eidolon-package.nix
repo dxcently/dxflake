@@ -1,6 +1,8 @@
 {
   lib,
   rustPlatform,
+  pkg-config,
+  sqlite,
   src,
 }:
 
@@ -38,6 +40,11 @@ rustPlatform.buildRustPackage {
     lockFile = src + "/Cargo.lock";
     allowBuiltinFetchGit = true;
   };
+
+  # nixpkgs' cargo hook sets LIBSQLITE3_SYS_USE_PKG_CONFIG, which overrides
+  # rusqlite's `bundled` feature, so the system sqlite has to be present.
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [ sqlite ];
 
   doCheck = false;
 
