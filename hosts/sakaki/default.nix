@@ -607,8 +607,16 @@ in
   # nothing leaves its notes exactly as they are while Radicale still syncs. A
   # file without the marker is never overwritten, so a collision moves to the
   # next free " (2)", " (3)" name.
+  #
+  # The same two sources are exported beside the notes as plain calendar files,
+  # `02 ◇ BALTHASAR/Calendar/`: one `.ics` per Radicale collection, named for its
+  # displayname and holding every VEVENT it stores (a series and its overrides
+  # together) with the VTIMEZONEs they name, and `canvas.ics` as the feed
+  # arrived. A VTODO-only calendar writes no file, a file is rewritten only when
+  # its bytes changed, and only a file carrying this generator's PRODID is ever
+  # removed -- so nothing else in that folder is touched.
   systemd.services.magi-events = {
-    description = "Write one note per calendar event occurrence into the Magi vault";
+    description = "Write calendar events into the Magi vault, as notes and as .ics files";
     # A sync writes many items, and each one triggers the path unit below;
     # systemd's default start limit is 5 starts per 10s, and a service that
     # hits it takes its path unit down with it (systemd.path(5)), so the limit
