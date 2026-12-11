@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""One Obsidian note per calendar event occurrence, inside the next two weeks.
+"""One Obsidian note per calendar event occurrence, inside the next two weeks,
+and each whole calendar as a plain .ics beside them.
 
 Two sources, both read-only.
 
@@ -16,6 +17,17 @@ printed, so every message about it says "<feed url>" instead. The last good copy
 is kept under ~/.cache and a copy younger than an hour is used as it stands, so
 the feed is asked once an hour rather than on every timer tick, and a failed
 fetch falls back to that copy.
+
+Beside the notes, the same two sources are written as plain calendar files into
+`02 ◇ BALTHASAR/Calendar/` in the same vault, for the tools that read a calendar
+rather than a note per occurrence. One file per Radicale collection: every
+VEVENT it holds -- a series and its overrides together, RRULE, EXDATE and
+RECURRENCE-ID exactly as stored -- under one VCALENDAR whose PRODID is this
+generator's, with the VTIMEZONE components those events name, one per TZID. It
+is named for the collection's displayname, lowercased and slugified, so
+"Personal" is `personal.ics`; the Canvas feed is `canvas.ics`, written as it
+arrived. A collection whose supported components are VTODO alone (a Tasks
+calendar) has no events to export and gets no file.
 
 Behaviour worth knowing before editing:
 
@@ -42,6 +54,13 @@ Behaviour worth knowing before editing:
   * Each note carries the source it came from, what it is (`due` is a Canvas
     assignment, everything else is an `event`) and, for Canvas, the course its
     bracketed tag named.
+  * The calendar folder only ever loses a file this script wrote. A calendar
+    that no longer exists is recognised as stale by the PRODID in the file, not
+    by its name, so somebody else's `.ics` in that folder is left exactly as it
+    is -- and a source that did not load deletes nothing, the same as for notes.
+    A file is rewritten only when its bytes changed, and always by a replace
+    from a temporary file in the same folder, so Syncthing sees a write only
+    when a calendar actually did.
 
 The paths below are the unit's; the environment overrides exist so the test
 fixture can drive this same code.
@@ -62,7 +81,16 @@ import recurring_ical_events
 SOURCE = os.environ.get(
     "MAGI_EVENTS_SOURCE", "/var/lib/radicale/collections/collection-root/khoa"
 )
-TARGET = os.environ.get("MAGI_EVENTS_TARGET", "/home/khoa/Magi/02 ◇ BALTHASAR/Events")
+# The vault root both outputs hang off: one note per occurrence under Events,
+# one file per calendar under Calendar, both in 02 ◇ BALTHASAR. Either path
+# still wins on its own, so a fixture can put one anywhere.
+VAULT = os.environ.get("MAGI_EVENTS_VAULT", "/home/khoa/Magi")
+TARGET = os.environ.get(
+    "MAGI_EVENTS_TARGET", os.path.join(VAULT, "02 ◇ BALTHASAR/Events")
+)
+CALENDARS = os.environ.get(
+    "MAGI_EVENTS_CALENDARS", os.path.join(VAULT, "02 ◇ BALTHASAR/Calendar")
+)
 URL_FILE = os.environ.get(
     "MAGI_EVENTS_CANVAS_URL_FILE", "/home/khoa/.config/magi-events/canvas.url"
 )
@@ -85,6 +113,18 @@ MARKER = 'generated: "magi-events"'
 # of a link: dropped rather than escaped, because nothing links to a note.
 ILLEGAL = '/\\:*?"<>|#^[]'
 TITLE_MAX = 80
+
+# The calendar files this script writes carry this PRODID, and it is how one of
+# them is recognised afterwards: a stale export is a file with this mark whose
+# calendar is gone, and anything else in the folder is somebody else's.
+PRODID = "-//magi-events//EN"
+CANVAS_ICS = "canvas.ics"
+# Radicale stores the WebDAV property that says which components a collection
+# may hold under its human-prefixed tag; a collection without it is unrestricted.
+COMPONENTS = (
+    "C:supported-calendar-component-set",
+    "{urn:ietf:params:xml:ns:caldav}supported-calendar-component-set",
+)
 
 
 def bail(message):
@@ -124,8 +164,37 @@ def filename(day, clock, title):
     return when + " " + name + ".md"
 
 
+def slug(text):
+    """A calendar's name as a file name: lowercase, one dash per unkept run."""
+    dashes = "".join(
+        char if char.isascii() and char.isalnum() else "-"
+        for char in str(text).lower()
+    )
+    return "-".join(word for word in dashes.split("-") if word) or "calendar"
+
+
+def holds_events(props):
+    """Whether a collection may hold events at all: a Tasks calendar may not.
+
+    Radicale keeps the component set as a comma-joined list under its human
+    tag. A collection that does not state one is unrestricted, and the items
+    themselves decide; one that states VTODO alone has no event to export.
+    """
+    for key in COMPONENTS:
+        value = props.get(key)
+        if value is not None:
+            return "VEVENT" in str(value).upper()
+    return True
+
+
 def calendars(source):
-    """Yield (display name, calendar, series uids) for every calendar collection."""
+    """Yield (name, calendar, series uids, .ics bytes) for every calendar collection.
+
+    The calendar and the series list are what the notes are made from; the bytes
+    are the whole collection as one file, every VEVENT beside the VTIMEZONEs it
+    names. A collection that holds no events -- a Tasks calendar -- is not
+    yielded at all, so no empty file is ever written for it.
+    """
     try:
         with os.scandir(source) as listing:
             entries = sorted(listing, key=lambda entry: entry.name)
@@ -145,8 +214,13 @@ def calendars(source):
             bail("cannot read " + props_path + ": " + str(error))
         if props.get("tag") != "VCALENDAR":
             continue
+        if not holds_events(props):
+            continue  # a VTODO-only calendar: nothing here exports as an .ics
 
         events = []
+        # The VTIMEZONEs the collection's events name, one per TZID: the same
+        # zone is normally repeated in every item file that uses it.
+        zones = {}
         try:
             names = sorted(os.listdir(entry.path))
         except OSError as error:
@@ -163,6 +237,10 @@ def calendars(source):
             except (OSError, ValueError) as error:
                 bail("cannot parse " + path + ": " + str(error))
             events.extend(item.walk("VEVENT"))
+            for zone in item.walk("VTIMEZONE"):
+                tzid = str(zone.get("TZID", ""))
+                if tzid and tzid not in zones:
+                    zones[tzid] = zone
 
         merged = icalendar.Calendar()
         merged.add("PRODID", "-//dxflake//magi-events//EN")
@@ -181,7 +259,23 @@ def calendars(source):
                 series.add(str(event.get("UID", "")))
             merged.add_component(event)
 
-        yield props.get("D:displayname") or unquote(entry.name), merged, series
+        exported = icalendar.Calendar()
+        exported.add("PRODID", PRODID)
+        exported.add("VERSION", "2.0")
+        # Sorted, and before the events, so the same collection is the same
+        # bytes run after run: Syncthing is told about a write only when the
+        # calendar itself changed.
+        for tzid in sorted(zones):
+            exported.add_component(zones[tzid])
+        for event in events:
+            exported.add_component(event)
+
+        yield (
+            props.get("D:displayname") or unquote(entry.name),
+            merged,
+            series,
+            exported.to_ical(),
+        )
 
 
 def fetch(url):
@@ -234,26 +328,27 @@ def feed(url):
 
 
 def canvas_calendar():
-    """Canvas's calendar, or None when it did not load this run."""
+    """Canvas's calendar and the bytes it came from, or (None, None)."""
     try:
         with open(URL_FILE, encoding="utf-8") as handle:
             url = handle.read().strip()
     except FileNotFoundError:
-        return None  # no feed configured on this box: Canvas is skipped silently
+        # No feed configured on this box: Canvas is skipped silently.
+        return None, None
     except OSError as error:
         warn("canvas: cannot read " + URL_FILE + ": " + str(error))
-        return None
+        return None, None
     data = feed(url)
     if data is None:
         warn("canvas: no feed and no cached copy; leaving its notes alone")
-        return None
+        return None, None
     try:
-        return icalendar.Calendar.from_ical(data)
+        return icalendar.Calendar.from_ical(data), data
     except (ValueError, KeyError, TypeError):
         # The parser's message quotes the feed's own line, so the feed's text
         # stays out of the journal along with its URL.
         warn("canvas: the feed did not parse; leaving its notes alone")
-        return None
+        return None, None
 
 
 def occurrences(calendar):
@@ -345,30 +440,135 @@ def window_notes(calendar, label, series, source):
 
 
 def radicale_notes():
-    """The notes the window should hold from Radicale.
+    """The notes the window should hold from Radicale, and each calendar's .ics.
 
-    Anything unreadable or unparseable ends the run here, before a note is
-    written or deleted.
+    The second half is (display name, bytes) per collection, ready to be written
+    as one file each. Anything unreadable or unparseable ends the run here,
+    before a note or a calendar file is written, deleted or replaced.
     """
     produced = []
-    for display_name, calendar, series in calendars(SOURCE):
+    exports = []
+    for display_name, calendar, series, data in calendars(SOURCE):
         try:
             produced.extend(window_notes(calendar, display_name, series, RADICALE))
         except (ValueError, KeyError) as error:
             bail("cannot expand calendar " + display_name + ": " + str(error))
-    return produced
+        exports.append((display_name, data))
+    return produced, exports
 
 
 def canvas_notes():
-    """The notes the window should hold from Canvas, or None if it did not load."""
-    calendar = canvas_calendar()
+    """The notes Canvas should hold, and the feed's own bytes; (None, None) if it
+    did not load this run."""
+    calendar, data = canvas_calendar()
     if calendar is None:
-        return None
+        return None, None
     try:
-        return window_notes(calendar, "Canvas", frozenset(), CANVAS)
+        return window_notes(calendar, "Canvas", frozenset(), CANVAS), data
     except (ValueError, KeyError) as error:
         warn("canvas: cannot expand the feed: " + str(error) + "; keeping its notes")
-        return None
+        return None, None
+
+
+def ours(path):
+    """Whether an .ics file in the folder is one this script wrote.
+
+    The PRODID is the mark: every calendar file written here carries it, and a
+    file somebody else put in the folder does not. Nothing is guessed from the
+    name, so a hand-copied `holidays.ics` survives.
+    """
+    try:
+        with open(path, "rb") as handle:
+            return PRODID.encode() in handle.read()
+    except OSError:
+        return False
+
+
+def write_ics(name, data):
+    """Write one calendar file atomically, and only when its bytes changed.
+
+    Returns 1 if it wrote, 0 if the file already held these bytes. The temporary
+    file lives in the same folder so os.replace is atomic within a filesystem,
+    and carries a dot name so it is never an .ics while it is half written.
+    """
+    path = os.path.join(CALENDARS, name)
+    try:
+        with open(path, "rb") as handle:
+            if handle.read() == data:
+                return 0
+    except OSError:
+        pass
+    temporary = os.path.join(CALENDARS, "." + name + ".tmp")
+    try:
+        with open(temporary, "wb") as handle:
+            handle.write(data)
+        os.replace(temporary, path)
+    except OSError:
+        try:
+            os.remove(temporary)
+        except OSError:
+            pass
+        raise
+    return 1
+
+
+def export_calendars(radicale, canvas):
+    """Write every calendar as a plain .ics file into 02 ◇ BALTHASAR/Calendar/.
+
+    A file is written only when its bytes changed, so Syncthing is told about a
+    calendar that actually moved. A file this script wrote for a calendar that
+    no longer exists is removed -- Canvas included only when the feed loaded,
+    exactly as its notes are.
+    """
+    try:
+        os.makedirs(CALENDARS, exist_ok=True)
+    except OSError as error:
+        warn("calendars: cannot create " + CALENDARS + ": " + str(error))
+        return
+
+    # The feed's name is fixed, so it is claimed first: a Radicale calendar that
+    # slugs to the same name moves on to "canvas-2.ics".
+    wanted = {}
+    if canvas is not None:
+        wanted[CANVAS_ICS] = canvas
+    for display_name, data in radicale:
+        base, counter = slug(display_name), 2
+        name = base
+        while name + ".ics" in wanted:
+            name = base + "-" + str(counter)
+            counter += 1
+        wanted[name + ".ics"] = data
+
+    written = 0
+    for name in sorted(wanted):
+        try:
+            written += write_ics(name, wanted[name])
+        except OSError as error:
+            warn("calendars: cannot write " + name + ": " + str(error))
+
+    removed = 0
+    try:
+        present = sorted(os.listdir(CALENDARS))
+    except OSError as error:
+        warn("calendars: cannot read " + CALENDARS + ": " + str(error))
+        present = []
+    for name in present:
+        path = os.path.join(CALENDARS, name)
+        if name in wanted or not name.endswith(".ics"):
+            continue
+        if not os.path.isfile(path) or not ours(path):
+            continue  # somebody else's file: left exactly as it is
+        try:
+            os.remove(path)
+        except OSError as error:
+            warn("calendars: cannot remove " + name + ": " + str(error))
+            continue
+        removed += 1
+
+    print(
+        "magi-events: %d calendars in %s, %d written, %d deleted"
+        % (len(wanted), CALENDARS, written, removed)
+    )
 
 
 def marker_of(path):
@@ -401,9 +601,9 @@ def marker_of(path):
 
 
 def main():
-    produced = radicale_notes()
+    produced, exports = radicale_notes()
     loaded = {RADICALE}
-    from_canvas = canvas_notes()
+    from_canvas, canvas = canvas_notes()
     if from_canvas is not None:
         loaded.add(CANVAS)
         produced.extend(from_canvas)
@@ -457,6 +657,11 @@ def main():
         "magi-events: %d notes in %s, %d written, %d deleted"
         % (len(wanted), TARGET, written, removed)
     )
+
+    # After the notes, so an unreadable Radicale still ends the run before a
+    # calendar file is written or replaced, exactly as it does for notes. A
+    # Canvas that did not load contributes no bytes, so its file is left alone.
+    export_calendars(exports, canvas)
 
 
 if __name__ == "__main__":
