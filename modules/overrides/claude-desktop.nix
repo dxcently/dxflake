@@ -35,10 +35,10 @@
     in
     {
       claude-desktop = prev.claude-desktop.overrideAttrs (old: {
-        version = "4.23118.1";
+        version = "19.9903.1";
         src = final.fetchurl {
-          url = "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_4.23118.1_amd64.deb";
-          hash = "sha256-sJzN1ys4kWyWN9SFSNtw53xCXrLgm7RnRlQJ0v+dKHo=";
+          url = "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_19.9903.1_amd64.deb";
+          hash = "sha256-i2Fb7nNWBjZIq8yvjoITv9C+oJX1f7JUFdCrIHozOuM=";
         };
         buildInputs = old.buildInputs ++ [ final.pipewire ];
         nativeBuildInputs = old.nativeBuildInputs ++ [ final.makeBinaryWrapper ];
