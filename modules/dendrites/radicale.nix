@@ -48,6 +48,18 @@
 # hosts/sakaki/default.nix) skips it when it exports calendars into the vault,
 # because exporting the originals back into the vault would duplicate them.
 #
+# `canvasCalendar` is the other way round: it is a mirror of Canvas's own
+# calendar feed, written by that same generator (`magi`'s login, over CalDAV on
+# loopback) and by nothing else. `magi` holds `rw` there so the mirror can write
+# and delete the resources it tracks; khoa and lam hold `r`, because the feed is
+# the source and an edit made in a CalDAV client would be overwritten by the
+# next run that saw the feed unchanged -- the mirror does not read back what a
+# client wrote. It is read-only for exactly the reason `lamCalendar` is: there
+# is one writer, and everyone else is looking at what it wrote. Those three
+# rules come before the general ones below for the same first-match reason as
+# the Lam ones, since `04-lam-write-other-calendars`, `magi` and `calendars`
+# would otherwise all give lam or khoa a write here.
+#
 # `services.radicale.rights` renders this into the store, and the unnumbered
 # rules are Radicale 3.9.2's `owner_only` spelled out, so every other login
 # keeps today's behaviour: `.+` is the from_file idiom for "an authenticated
@@ -57,11 +69,12 @@
 #
 # Rules are tried first-match-wins in the order the file lists them, and
 # nixpkgs' ini generator emits sections in attribute-name order, which is
-# lexicographic. So the `01-` to `05-` prefixes carry the order rather than
+# lexicographic. So the `01-` to `08-` prefixes carry the order rather than
 # describing it: those rules overlap the general ones below -- khoa's Lam
-# calendar matches both `02-lam-calendar-read-khoa` and `calendars` -- and the
-# specific one has to win. The unnumbered four are still disjoint by
-# construction, as they always were.
+# calendar matches both `02-lam-calendar-read-khoa` and `calendars`, the Canvas
+# mirror matches both `05-canvas-read-khoa` and `calendars` -- and the specific
+# one has to win. The unnumbered four are still disjoint by construction, as
+# they always were.
 { ... }:
 let
   # The calendar the Lam Obsidian plugin publishes its own events to. A Radicale
@@ -70,6 +83,11 @@ let
   # it (hosts/sakaki/default.nix). The plugin's events are originals in the vault
   # too, which is why exporting them back would duplicate them.
   lamCalendar = "khoa/417e4ef0-9adf-41b0-8e8c-dc281ebf2ef6";
+  # The calendar magi-events mirrors Canvas's feed into, named the same way. The
+  # host that runs it is told this whole path as its target
+  # (`canvasCalendar` in hosts/sakaki/default.nix), and its displayname,
+  # "Canvas", is what names the vault's export of it.
+  canvasCalendar = "khoa/d030ee43-e05a-4c2e-bef7-9146cfc2cd39";
 in
 {
   config = {
@@ -105,16 +123,35 @@ in
           collection = lamCalendar;
           permissions = "r";
         };
+        # The Canvas mirror: magi's is the only pen, since the feed is the only
+        # source and the mirror deletes what the feed no longer holds.
+        "04-canvas-write-magi" = {
+          user = "magi";
+          collection = canvasCalendar;
+          permissions = "rw";
+        };
+        # ... and a person reads it, without a write that the next mirror run
+        # would not know about and could not keep.
+        "05-canvas-read-khoa" = {
+          user = "khoa";
+          collection = canvasCalendar;
+          permissions = "r";
+        };
+        "06-canvas-read-lam" = {
+          user = "lam";
+          collection = canvasCalendar;
+          permissions = "r";
+        };
         # Every other calendar directly under khoa's principal: lam reads and
         # writes these, the same grant `magi` has.
-        "04-lam-write-other-calendars" = {
+        "07-lam-write-other-calendars" = {
           user = "lam";
           collection = "khoa/[^/]+";
           permissions = "rw";
         };
         # The principal collection itself, only so /khoa/ lists its calendars.
         # Discovery, not a grant on the container: `R`, never `W`.
-        "05-lam-read-principal" = {
+        "08-lam-read-principal" = {
           user = "lam";
           collection = "khoa";
           permissions = "R";
