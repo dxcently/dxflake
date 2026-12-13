@@ -6,29 +6,65 @@
 #   sudo chown radicale:radicale /etc/radicale/htpasswd
 #   sudo chmod 0600 /etc/radicale/htpasswd
 #
-# Rights are file-based instead of `type = "owner_only"` because of exactly one
-# login: `magi` is the agents' login. It may read and write items in the
-# calendars that are direct children of khoa's principal (`khoa/<calendar>`),
-# and it gets nothing else of khoa's principal -- not the principal collection
-# itself, not a calendar nested deeper. It has its own principal like anyone
-# else and no more. Deletes by magi are blocked at Melete's policy, not here, so
-# no rule below tells a delete from a write.
+# Three logins share the rules below: khoa, the human whose principal holds the
+# calendars; magi, the agents' login; and lam, the Lam Obsidian plugin's own
+# writer. Each is one htpasswd line added the same way, out of band; `lam` in
+# particular needs nothing else.
+#
+# Rights are file-based instead of `type = "owner_only"` because of the two
+# non-owner logins. `magi` may read and write items in the calendars that are
+# direct children of khoa's principal (`khoa/<calendar>`), and it gets nothing
+# else of khoa's principal -- not the principal collection itself, not a
+# calendar nested deeper. It has its own principal like anyone else and no
+# more. Deletes by magi are blocked at Melete's policy, not here, so no rule
+# below tells a delete from a write.
 #
 # The grant is `rw`, the same word owner_only uses for a user's own calendars,
 # and MKCALENDAR checks `w` too: magi can therefore also create a calendar under
 # khoa's principal. That is a consequence of `rw` rather than a second grant,
 # and it is stated here so it is not discovered later.
 #
-# `services.radicale.rights` renders this into the store, and the second and
-# third rules are Radicale 3.9.2's `owner_only` spelled out, so every other
-# login keeps today's behaviour: `.+` is the from_file idiom for "an
-# authenticated user" (anonymous has an empty name and matches nothing, which
-# is what owner_only refuses), `R` is read on a plain collection, `RW` on the
-# principal itself, and `rw` on the calendars and address books one level
-# inside it. Rules are tried first-match-wins, but nixpkgs' ini generator emits
-# sections in attribute order, so the set below is disjoint by construction
-# rather than by ordering: no path matches two of them.
+# `lam` is least privilege over one calendar, because a program that publishes
+# events has no business in the rest of them: it writes `lamCalendar` -- the
+# calendar the Lam plugin publishes its own events to (below) -- reads every
+# other calendar directly under khoa's principal, and reads khoa's principal
+# collection itself as far as discovery needs: `R` there, so a PROPFIND Depth 1
+# on /khoa/ lists the calendars lam may read. It writes nothing else of khoa's
+# and reads nothing else of khoa's. Its own principal is an ordinary login's
+# (`lam`, `lam/<calendar>`), which is the last three rules' grant to every
+# authenticated user and what a CalDAV client needs before it can discover
+# anything at all; no rule here is about lam's own principal.
+#
+# `lamCalendar` is read-only for everyone but `lam`, khoa included. The vault
+# holds those events' originals, so a phone edit made as khoa is a second edit
+# of an event that already exists -- that divergence is what this rule
+# prevents. magi reads it too rather than writing it, and `magi-events` (see
+# hosts/sakaki/default.nix) skips it when it exports calendars into the vault,
+# because exporting the originals back into the vault would duplicate them.
+#
+# `services.radicale.rights` renders this into the store, and the unnumbered
+# rules are Radicale 3.9.2's `owner_only` spelled out, so every other login
+# keeps today's behaviour: `.+` is the from_file idiom for "an authenticated
+# user" (anonymous has an empty name and matches nothing, which is what
+# owner_only refuses), `R` is read on a plain collection, `RW` on the principal
+# itself, and `rw` on the calendars and address books one level inside it.
+#
+# Rules are tried first-match-wins in the order the file lists them, and
+# nixpkgs' ini generator emits sections in attribute-name order, which is
+# lexicographic. So the `01-` to `05-` names carry the order rather than
+# describing it: those rules overlap the general ones below -- khoa's Lam
+# calendar matches both `02-lam-calendar-read-khoa` and `calendars` -- and the
+# specific one has to win. The unnumbered four are still disjoint by
+# construction, as they always were.
 { ... }:
+let
+  # The calendar the Lam Obsidian plugin publishes its own events to. A Radicale
+  # collection path is the owner's principal plus the collection's own name, so
+  # the last segment here is the id that magi-events skips, in the host that runs
+  # it (hosts/sakaki/default.nix). The plugin's events are originals in the vault
+  # too, which is why exporting them back would duplicate them.
+  lamCalendar = "khoa/417e4ef0-9adf-41b0-8e8c-dc281ebf2ef6";
+in
 {
   config = {
     services.radicale = {
@@ -46,6 +82,35 @@
         storage.hook = "echo magi-events > /var/lib/radicale/collections/magi-trigger";
       };
       rights = {
+        # lam's own calendar: only the plugin's writer changes it.
+        "01-lam-calendar-write" = {
+          user = "lam";
+          collection = lamCalendar;
+          permissions = "rw";
+        };
+        # ... and everybody who could otherwise write it only reads it.
+        "02-lam-calendar-read-khoa" = {
+          user = "khoa";
+          collection = lamCalendar;
+          permissions = "r";
+        };
+        "03-lam-calendar-read-magi" = {
+          user = "magi";
+          collection = lamCalendar;
+          permissions = "r";
+        };
+        # Every other calendar of khoa's is lam's to read and not to change.
+        "04-lam-read-other-calendars" = {
+          user = "lam";
+          collection = "khoa/[^/]+";
+          permissions = "r";
+        };
+        # The principal collection itself, only so /khoa/ lists its calendars.
+        "05-lam-read-principal" = {
+          user = "lam";
+          collection = "khoa";
+          permissions = "R";
+        };
         magi = {
           user = "magi";
           collection = "khoa/[^/]+";
