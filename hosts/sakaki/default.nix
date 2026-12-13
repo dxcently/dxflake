@@ -36,6 +36,22 @@ let
 
       '';
     };
+
+  # The Lam Obsidian plugin's calendar, as Radicale names it under khoa's
+  # collection root -- the same id modules/dendrites/radicale.nix calls
+  # `lamCalendar`, minus the principal. The plugin writes it and the vault holds
+  # those events' originals, so magi-events makes no .ics from it: that would be
+  # a second copy of what the vault has.
+  lamCalendar = "417e4ef0-9adf-41b0-8e8c-dc281ebf2ef6";
+
+  # The Canvas calendar, as Radicale names it: principal first, then the
+  # collection id -- the path modules/dendrites/radicale.nix calls
+  # `canvasCalendar`. magi-events mirrors the feed into this collection over
+  # CalDAV (it is the one collection that generator writes), and the vault's
+  # `02 ◇ BALTHASAR/Calendar/canvas.ics` is its export, named for the
+  # collection's displayname. The collection carries the displayname "Canvas";
+  # creating it, if it is ever missing, is how the generator gets that name.
+  canvasCalendar = "khoa/d030ee43-e05a-4c2e-bef7-9146cfc2cd39";
 in
 {
   # mneme variants: one line each (add secrets/mneme-<name>.yaml first).
@@ -582,8 +598,8 @@ in
     };
   };
 
-  # Calendar events as notes in the Magi vault, one note per occurrence from
-  # today through today+14, from two read-only sources.
+  # Calendar export: every calendar khoa's Radicale holds, written into the Magi
+  # vault as a plain .ics file per collection, from two read-only sources.
   #
   # Radicale's own collection folders, instead of logging in: they are group
   # radicale and umasked 0027, so the unit joins that group for this run only
@@ -598,25 +614,37 @@ in
   # The unit declares no network restriction today, so nothing was needed to
   # reach it; a missing URL file just means Canvas is skipped.
   #
-  # The rules that keep the vault safe: a day with no event gets no note at all
-  # rather than an empty one, a note is deleted only while today is inside its
-  # day's range, only if it carries the generated marker, and only if the source
-  # it names loaded this run -- so a source that failed never deletes, and
-  # yesterday's notes stay as history. An unreadable or unparseable Radicale
-  # aborts the run before anything is written or deleted; a Canvas that loads
-  # nothing leaves its notes exactly as they are while Radicale still syncs. A
-  # file without the marker is never overwritten, so a collision moves to the
-  # next free " (2)", " (3)" name.
+  # That feed is also mirrored into its own Radicale calendar, `canvasCalendar`
+  # above, over CalDAV on loopback as the login in ~/.config/magi-events/magi.auth
+  # -- one `user:password` line, 0600, on the box, never in this repo -- so a
+  # phone and the Lam plugin's server source see the course dates. A resource per
+  # event, written only when the feed changed: the hashes live in
+  # ~/.cache/magi-events/radicale-canvas.json, which is also the list of what
+  # this mirror may delete, and a fetch that failed or arrived empty deletes
+  # nothing. That idempotence is what the storage hook below needs: it reruns
+  # this unit after every Radicale write, and a run that writes nothing fires no
+  # hook.
   #
-  # The same two sources are exported beside the notes as plain calendar files,
-  # `02 ◇ BALTHASAR/Calendar/`: one `.ics` per Radicale collection, named for its
-  # displayname and holding every VEVENT it stores (a series and its overrides
-  # together) with the VTIMEZONEs they name, and `canvas.ics` as the feed
-  # arrived. A VTODO-only calendar writes no file, a file is rewritten only when
-  # its bytes changed, and only a file carrying this generator's PRODID is ever
-  # removed -- so nothing else in that folder is touched.
+  # The export itself is `02 ◇ BALTHASAR/Calendar/`: one `.ics` per Radicale
+  # collection, named for its displayname and holding every VEVENT it stores (a
+  # series and its overrides together) with the VTIMEZONEs they name. Canvas is
+  # one of those collections, so `canvas.ics` is that export and nothing else
+  # writes it -- a single path from the mirror to the vault. A VTODO-only
+  # calendar writes no file, a file is rewritten only when its bytes changed, and
+  # only a file carrying this generator's PRODID is ever removed -- so nothing
+  # else in that folder is touched. The Lam calendar is skipped (see
+  # `lamCalendar` at the top of this file): its events are originals in this very
+  # vault, so an .ics made from it would duplicate them, and a file an earlier
+  # run wrote for it is removed by that same PRODID rule. An unreadable or
+  # unparseable Radicale aborts the run before anything is written.
+  #
+  # One thing this unit used to do and no longer does: write a Markdown note per
+  # occurrence into `02 ◇ BALTHASAR/Events/`. The Lam plugin shows the calendar
+  # in the vault, so that folder is not wanted; a run now only empties it,
+  # deleting the notes carrying the generated marker and removing the folder
+  # once it is empty, so the cleanup finishes itself on the box.
   systemd.services.magi-events = {
-    description = "Write calendar events into the Magi vault, as notes and as .ics files";
+    description = "Export calendars into the Magi vault as .ics files and mirror Canvas into Radicale";
     # A sync writes many items, and each one triggers the path unit below;
     # systemd's default start limit is 5 starts per 10s, and a service that
     # hits it takes its path unit down with it (systemd.path(5)), so the limit
@@ -630,10 +658,19 @@ in
       SupplementaryGroups = [ "radicale" ];
     };
     script = "${pkgs.callPackage ../../pkgs/magi-events { }}/bin/magi-events";
+    environment = {
+      # Collection ids the generator leaves alone entirely; it knows nothing
+      # about any of them beyond this line, so the list is the host's to state.
+      MAGI_EVENTS_SKIP_COLLECTIONS = lamCalendar;
+      # The collection the feed is mirrored into, path and all. It is the only
+      # thing the generator writes over CalDAV, and the only place the name of
+      # the vault's canvas.ics comes from -- the collection's displayname.
+      MAGI_EVENTS_CANVAS_COLLECTION = canvasCalendar;
+    };
   };
 
   systemd.timers.magi-events = {
-    description = "Refresh the Magi events notes";
+    description = "Refresh the Magi calendars in the vault";
     wantedBy = [ "timers.target" ];
     timerConfig = {
       OnBootSec = "2min";
@@ -647,7 +684,7 @@ in
   # PathChanged watch when the watched path comes into existence. The timer
   # above stays as the safety net and the Canvas refresher.
   systemd.paths.magi-events = {
-    description = "Refresh the Magi events notes when Radicale writes";
+    description = "Refresh the Magi calendars in the vault when Radicale writes";
     wantedBy = [ "paths.target" ];
     pathConfig = {
       PathChanged = "/var/lib/radicale/collections/magi-trigger";
