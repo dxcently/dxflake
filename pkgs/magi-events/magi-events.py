@@ -40,8 +40,10 @@ VEVENT it holds -- a series and its overrides together, RRULE, EXDATE and
 RECURRENCE-ID exactly as stored -- under one VCALENDAR whose PRODID is this
 generator's, with the VTIMEZONE components those events name, one per TZID. It
 is named for the collection's displayname, lowercased and slugified, so
-"Personal" is `personal.ics`; the Canvas feed is `canvas.ics`, written as it
-arrived. A collection whose supported components are VTODO alone
+"Personal" is `personal.ics` -- and the Canvas mirror, whose displayname is
+"Canvas", is `canvas.ics`. That is the only writer of `canvas.ics`: the raw feed
+is no longer copied into the vault, so the vault holds one Canvas calendar,
+written from one place. A collection whose supported components are VTODO alone
 (a Tasks calendar) has no events to export and gets no file. A collection named
 in `MAGI_EVENTS_SKIP_COLLECTIONS` is left out of both outputs, notes included:
 those events are already in the vault as their own originals, so a note per
@@ -85,6 +87,11 @@ Behaviour worth knowing before editing:
     previous run wrote for it is removed by the same PRODID rule as a calendar
     that no longer exists, and any notes it wrote are removed by the note rule,
     since the collection is simply not wanted this run.
+  * The Canvas collection is read like any other and exported like any other,
+    but it yields no notes: the feed itself is where Canvas notes come from,
+    with the `due`/`event` distinction and the course tag, so taking both would
+    be two notes for one assignment. The feed is mirrored there first, before
+    Radicale is read, so the export below carries this run's own writes.
   * A mirror write that did not land leaves its uid at its previous hash, or
     out of the state file if it had none, so the next run tries again; a delete
     that did not land keeps its uid listed, so it is retried rather than
@@ -134,14 +141,18 @@ CACHE = os.environ.get(
     "MAGI_EVENTS_CANVAS_CACHE", "/home/khoa/.cache/magi-events/canvas.ics"
 )
 # The collection the feed is mirrored into, as Radicale names it: the owner's
-# principal first, then the collection id. The host passes it in
-# (hosts/sakaki/default.nix), and the id's last segment is what the notes half
-# recognises the collection by -- see MAGI_EVENTS_SKIP_COLLECTIONS below for the
-# one collection that is skipped outright.
+# principal first, then the collection id. The host passes it in whole
+# (hosts/sakaki/default.nix); the id alone is what the notes half compares
+# against, below.
 CANVAS_COLLECTION = os.environ.get(
     "MAGI_EVENTS_CANVAS_COLLECTION",
     "khoa/d030ee43-e05a-4c2e-bef7-9146cfc2cd39",
 ).strip("/")
+# The collection's own name among the directories under SOURCE: what the notes
+# half compares a directory against, because these events' notes are made from
+# the feed itself (`calendars`). Its displayname, "Canvas", is what names the
+# vault's export of it -- `canvas.ics`.
+CANVAS_ID = CANVAS_COLLECTION.rsplit("/", 1)[-1]
 # Where that collection is written: Radicale on loopback, and the login the
 # write carries. The password is one line of `user:password` in a 0600 file
 # outside the store, created by hand on the host -- a credential, read and used
@@ -190,7 +201,6 @@ TITLE_MAX = 80
 # them is recognised afterwards: a stale export is a file with this mark whose
 # calendar is gone, and anything else in the folder is somebody else's.
 PRODID = "-//magi-events//EN"
-CANVAS_ICS = "canvas.ics"
 # What a PROPFIND asks for: the names the collection holds, for the presence
 # check that a hash on its own cannot make.
 PROPFIND = b"""<?xml version="1.0" encoding="utf-8"?>
@@ -280,13 +290,16 @@ def holds_events(props):
 
 
 def calendars(source):
-    """Yield (name, calendar, series uids, .ics bytes) for every calendar collection.
+    """Yield (name, calendar, series uids, .ics bytes, notes) per collection.
 
     The calendar and the series list are what the notes are made from; the bytes
     are the whole collection as one file, every VEVENT beside the VTIMEZONEs it
-    names. A collection that holds no events -- a Tasks calendar -- is not
-    yielded at all, so no empty file is ever written for it, and neither is one
-    named in MAGI_EVENTS_SKIP_COLLECTIONS, which is not even opened.
+    names. `notes` is false for the one collection whose notes come from another
+    source -- the Canvas mirror, whose notes are made from the feed itself -- so
+    that collection is exported and not noted. A collection that holds no events
+    -- a Tasks calendar -- is not yielded at all, so no empty file is ever
+    written for it, and neither is one named in MAGI_EVENTS_SKIP_COLLECTIONS,
+    which is not even opened.
     """
     try:
         with os.scandir(source) as listing:
@@ -370,6 +383,7 @@ def calendars(source):
             merged,
             series,
             exported.to_ical(),
+            entry.name != CANVAS_ID,
         )
 
 
@@ -845,30 +859,33 @@ def radicale_notes():
 
     The second half is (display name, bytes) per collection, ready to be written
     as one file each. Anything unreadable or unparseable ends the run here,
-    before a note or a calendar file is written, deleted or replaced.
+    before a note or a calendar file is written, deleted or replaced. The Canvas
+    collection contributes no note -- the feed makes those -- and is exported
+    like every other, which is where `canvas.ics` now comes from.
     """
     produced = []
     exports = []
-    for display_name, calendar, series, data in calendars(SOURCE):
-        try:
-            produced.extend(window_notes(calendar, display_name, series, RADICALE))
-        except (ValueError, KeyError) as error:
-            bail("cannot expand calendar " + display_name + ": " + str(error))
+    for display_name, calendar, series, data, notes in calendars(SOURCE):
+        if notes:
+            try:
+                produced.extend(
+                    window_notes(calendar, display_name, series, RADICALE)
+                )
+            except (ValueError, KeyError) as error:
+                bail("cannot expand calendar " + display_name + ": " + str(error))
         exports.append((display_name, data))
     return produced, exports
 
 
-def canvas_notes():
-    """The notes Canvas should hold, and the feed's own bytes; (None, None) if it
-    did not load this run."""
-    calendar, data = canvas_calendar()
+def canvas_notes(calendar):
+    """The notes Canvas should hold from this feed, or None if it did not load."""
     if calendar is None:
-        return None, None
+        return None
     try:
-        return window_notes(calendar, "Canvas", frozenset(), CANVAS), data
+        return window_notes(calendar, "Canvas", frozenset(), CANVAS)
     except (ValueError, KeyError) as error:
         warn("canvas: cannot expand the feed: " + str(error) + "; keeping its notes")
-        return None, None
+        return None
 
 
 def ours(path):
@@ -913,15 +930,16 @@ def write_ics(name, data):
     return 1
 
 
-def export_calendars(radicale, canvas):
+def export_calendars(radicale):
     """Write every calendar as a plain .ics file into 02 ◇ BALTHASAR/Calendar/.
 
     A file is written only when its bytes changed, so Syncthing is told about a
     calendar that actually moved. A file this script wrote for a calendar that
-    no longer exists is removed -- Canvas included only when the feed loaded,
-    exactly as its notes are. A collection named in MAGI_EVENTS_SKIP_COLLECTIONS
+    no longer exists is removed. A collection named in MAGI_EVENTS_SKIP_COLLECTIONS
     is no part of `radicale` at all, so an export a previous run wrote for it is
-    removed here by the same rule.
+    removed here by the same rule. Nothing is written from the Canvas feed: the
+    Canvas collection is one of `radicale`, so its export -- `canvas.ics` -- is
+    the one file, written from the collection and nowhere else.
     """
     try:
         os.makedirs(CALENDARS, exist_ok=True)
@@ -929,11 +947,9 @@ def export_calendars(radicale, canvas):
         warn("calendars: cannot create " + CALENDARS + ": " + str(error))
         return
 
-    # The feed's name is fixed, so it is claimed first: a Radicale calendar that
-    # slugs to the same name moves on to "canvas-2.ics".
+    # Two collections whose displaynames slug alike are two files: the first,
+    # by directory order, keeps the name and the second moves on to "-2".
     wanted = {}
-    if canvas is not None:
-        wanted[CANVAS_ICS] = canvas
     for display_name, data in radicale:
         base, counter = slug(display_name), 2
         name = base
@@ -1013,7 +1029,7 @@ def main():
 
     produced, exports = radicale_notes()
     loaded = {RADICALE}
-    from_canvas, canvas = canvas_notes()
+    from_canvas = canvas_notes(calendar)
     if from_canvas is not None:
         loaded.add(CANVAS)
         produced.extend(from_canvas)
@@ -1069,9 +1085,8 @@ def main():
     )
 
     # After the notes, so an unreadable Radicale still ends the run before a
-    # calendar file is written or replaced, exactly as it does for notes. A
-    # Canvas that did not load contributes no bytes, so its file is left alone.
-    export_calendars(exports, canvas)
+    # calendar file is written or replaced, exactly as it does for notes.
+    export_calendars(exports)
 
 
 if __name__ == "__main__":
