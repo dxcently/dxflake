@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""One Obsidian note per calendar event occurrence, inside the next two weeks,
-each whole calendar as a plain .ics beside them, and the Canvas feed mirrored
-into a Radicale collection so every CalDAV client sees the course dates too.
+"""Each whole calendar as a plain .ics file in the Magi vault, and the Canvas
+feed mirrored into a Radicale collection so every CalDAV client sees the course
+dates too.
 
 Two sources.
 
@@ -22,9 +22,9 @@ fetch falls back to that copy.
 That feed is also written into Radicale, over CalDAV on loopback, into the
 collection `magi` mirrors it in: one resource per UID, holding that event (and
 the instances it overrides) and the VTIMEZONEs it names, so a phone and the Lam
-plugin's server source see the same course dates the vault makes notes from. The
-mirror is a write, and Radicale's storage hook reruns this script after every
-write, so it has to be quiet: the hash of each resource body is kept in
+plugin's server source see the same course dates. The mirror is a write, and
+Radicale's storage hook reruns this script after every write, so it has to be
+quiet: the hash of each resource body is kept in
 ~/.cache/magi-events/radicale-canvas.json beside the uid it belongs to, and an
 unchanged event is not written. Only a uid that file lists is ever deleted -- the
 mirror removes nothing it did not create -- and a feed that failed to load or
@@ -33,9 +33,8 @@ and a bad fetch look the same from here. The login is `magi`'s, one line of
 `user:password` in a 0600 file beside the feed's URL: read, used, and never
 printed, and the CalDAV endpoint is loopback, so no message here carries either.
 
-Beside the notes, the same collections are written as plain calendar files into
-`02 ◇ BALTHASAR/Calendar/` in the same vault, for the tools that read a calendar
-rather than a note per occurrence. One file per Radicale collection: every
+Each collection is written as a plain calendar file into
+`02 ◇ BALTHASAR/Calendar/` in the vault: one file per Radicale collection, every
 VEVENT it holds -- a series and its overrides together, RRULE, EXDATE and
 RECURRENCE-ID exactly as stored -- under one VCALENDAR whose PRODID is this
 generator's, with the VTIMEZONE components those events name, one per TZID. It
@@ -45,52 +44,37 @@ is named for the collection's displayname, lowercased and slugified, so
 is no longer copied into the vault, so the vault holds one Canvas calendar,
 written from one place. A collection whose supported components are VTODO alone
 (a Tasks calendar) has no events to export and gets no file. A collection named
-in `MAGI_EVENTS_SKIP_COLLECTIONS` is left out of both outputs, notes included:
-those events are already in the vault as their own originals, so a note per
-occurrence and an .ics of the collection would only duplicate them.
+in `MAGI_EVENTS_SKIP_COLLECTIONS` is left out: those events are already in the
+vault as their own originals, so an .ics of the collection would only duplicate
+them.
+
+This script used to write one Markdown note per occurrence into
+`02 ◇ BALTHASAR/Events/` too. The Lam plugin now shows the calendar inside the
+vault, so those notes are not wanted any more and nothing renders one: what
+remains of that output is the cleanup at the end of a run, which removes the
+notes a previous version wrote -- the marked ones only, never any other file --
+and then the folder itself if it is left empty. It is small, it is safe to leave
+in, and it is what makes this change finish itself on the box.
 
 Behaviour worth knowing before editing:
 
-  * The window is today 00:00 through the end of today+14, in America/New_York.
-    Days outside it are never written and never deleted: yesterday's notes stay
-    as history.
-  * A day with no event gets no note at all -- never an empty placeholder --
-    and a note produced earlier is deleted only while today is inside its
-    `day`, only if its frontmatter says `generated: "magi-events"`, and only if
-    its `source` is a source that loaded this run. A source that did not load
-    never deletes anything: its notes are left exactly as they are, and a note
-    from before `source` existed counts as Radicale's.
   * An unreadable or unparseable Radicale aborts the run before anything is
-    written or deleted, so a broken export cannot erase the vault's notes. A
-    Canvas that does not load -- no feed and no cached copy -- is not an error:
-    Canvas notes stay and Radicale still syncs.
-  * A file without the generated marker is somebody else's. It is never
-    overwritten and never deleted, so a wanted name that lands on one moves on
-    to the next free " (2)", " (3)".
-  * Canvas writes all-day items as `DTSTART;VALUE=DATE;VALUE=DATE`, the VALUE
-    parameter twice over. The pinned icalendar folds the repeat back into one
-    parameter and hands back a date, so such an item is all-day without any
-    special case here and without rewriting the feed's own bytes.
-  * Each note carries the source it came from, what it is (`due` is a Canvas
-    assignment, everything else is an `event`) and, for Canvas, the course its
-    bracketed tag named.
+    written, so a broken read cannot erase a calendar. A Canvas that does not
+    load -- no feed and no cached copy -- is not an error: it is not mirrored,
+    and Radicale still exports.
   * The calendar folder only ever loses a file this script wrote. A calendar
     that no longer exists is recognised as stale by the PRODID in the file, not
     by its name, so somebody else's `.ics` in that folder is left exactly as it
-    is -- and a source that did not load deletes nothing, the same as for notes.
-    A file is rewritten only when its bytes changed, and always by a replace
+    is. A file is rewritten only when its bytes changed, and always by a replace
     from a temporary file in the same folder, so Syncthing sees a write only
     when a calendar actually did.
   * A collection named in MAGI_EVENTS_SKIP_COLLECTIONS -- comma-separated
     collection ids, which are the directory names under the Radicale collection
-    root -- is not read at all: it yields no note and no .ics file. The .ics a
-    previous run wrote for it is removed by the same PRODID rule as a calendar
-    that no longer exists, and any notes it wrote are removed by the note rule,
-    since the collection is simply not wanted this run.
+    root -- is not read at all: it yields no .ics file, and the .ics a previous
+    run wrote for it is removed by the same PRODID rule as a calendar that no
+    longer exists.
   * The Canvas collection is read like any other and exported like any other,
-    but it yields no notes: the feed itself is where Canvas notes come from,
-    with the `due`/`event` distinction and the course tag, so taking both would
-    be two notes for one assignment. The feed is mirrored there first, before
+    so `canvas.ics` is that export. The feed is mirrored there first, before
     Radicale is read, so the export below carries this run's own writes.
   * A mirror write that did not land leaves its uid at its previous hash, or
     out of the state file if it had none, so the next run tries again; a delete
@@ -99,13 +83,16 @@ Behaviour worth knowing before editing:
     run: a resource Radicale no longer holds is written again even though the
     hash still matches, because a client deleting one is not this mirror's
     business to ignore.
+  * The Events folder is on its way out. A run deletes a file in it only when
+    the file is Markdown whose frontmatter says `generated: magi-events`, quoted
+    or not, and removes the folder only once nothing else is left in it -- so a
+    note somebody wrote there, or an attachment, keeps the folder alive.
 
 The paths below are the unit's; the environment overrides exist so the test
 fixture can drive this same code.
 """
 
 import base64
-import datetime as dt
 import hashlib
 import json
 import os
@@ -116,21 +103,17 @@ import urllib.request
 import xml.etree.ElementTree
 from copy import deepcopy
 from urllib.parse import unquote
-from zoneinfo import ZoneInfo
 
 import icalendar
-import recurring_ical_events
 
 SOURCE = os.environ.get(
     "MAGI_EVENTS_SOURCE", "/var/lib/radicale/collections/collection-root/khoa"
 )
-# The vault root both outputs hang off: one note per occurrence under Events,
-# one file per calendar under Calendar, both in 02 ◇ BALTHASAR. Either path
-# still wins on its own, so a fixture can put one anywhere.
+# The vault root the calendar folder hangs off: one file per collection under
+# 02 ◇ BALTHASAR/Calendar. The export path wins on its own, so a fixture can put
+# the calendars anywhere; the Events folder the cleanup looks at is always this
+# one, in the vault the unit is pointed at.
 VAULT = os.environ.get("MAGI_EVENTS_VAULT", "/home/khoa/Magi")
-TARGET = os.environ.get(
-    "MAGI_EVENTS_TARGET", os.path.join(VAULT, "02 ◇ BALTHASAR/Events")
-)
 CALENDARS = os.environ.get(
     "MAGI_EVENTS_CALENDARS", os.path.join(VAULT, "02 ◇ BALTHASAR/Calendar")
 )
@@ -142,17 +125,11 @@ CACHE = os.environ.get(
 )
 # The collection the feed is mirrored into, as Radicale names it: the owner's
 # principal first, then the collection id. The host passes it in whole
-# (hosts/sakaki/default.nix); the id alone is what the notes half compares
-# against, below.
+# (hosts/sakaki/default.nix).
 CANVAS_COLLECTION = os.environ.get(
     "MAGI_EVENTS_CANVAS_COLLECTION",
     "khoa/d030ee43-e05a-4c2e-bef7-9146cfc2cd39",
 ).strip("/")
-# The collection's own name among the directories under SOURCE: what the notes
-# half compares a directory against, because these events' notes are made from
-# the feed itself (`calendars`). Its displayname, "Canvas", is what names the
-# vault's export of it -- `canvas.ics`.
-CANVAS_ID = CANVAS_COLLECTION.rsplit("/", 1)[-1]
 # Where that collection is written: Radicale on loopback, and the login the
 # write carries. The password is one line of `user:password` in a 0600 file
 # outside the store, created by hand on the host -- a credential, read and used
@@ -173,29 +150,23 @@ STATE = os.environ.get(
 # Collections to leave alone entirely, as a comma-separated list of collection
 # ids: the directory names under SOURCE, which is what Radicale calls a
 # collection. The Lam calendar is one -- the plugin writes it, and the vault
-# holds those events' originals already, so a note or an .ics made from it here
-# would be a second copy of something the vault already has.
+# holds those events' originals already, so an .ics made from it here would be a
+# second copy of something the vault already has.
 SKIP = frozenset(
     name.strip()
     for name in os.environ.get("MAGI_EVENTS_SKIP_COLLECTIONS", "").split(",")
     if name.strip()
 )
 
-RADICALE = "radicale"
-CANVAS = "canvas"
-
 CACHE_FRESH = 60 * 60  # seconds; however often the timer fires, fetch hourly
 FETCH_TIMEOUT = 30  # seconds
 
-TZ = ZoneInfo("America/New_York")
-TODAY = dt.datetime.now(TZ).date()
-LAST_DAY = TODAY + dt.timedelta(days=14)
-
-MARKER = 'generated: "magi-events"'
-# Illegal on some filesystem, or special where Obsidian reads a name back out
-# of a link: dropped rather than escaped, because nothing links to a note.
-ILLEGAL = '/\\:*?"<>|#^[]'
-TITLE_MAX = 80
+# The frontmatter line every note the old notes writer left behind carries, and
+# the only thing that lets the cleanup below recognise one as its own.
+GENERATOR = "magi-events"
+# The folder that writer filled, for the cleanup: always this path, in the vault
+# the unit is pointed at. Nothing writes here any more.
+LEGACY_NOTES = os.path.join(VAULT, "02 ◇ BALTHASAR/Events")
 
 # The calendar files this script writes carry this PRODID, and it is how one of
 # them is recognised afterwards: a stale export is a file with this mark whose
@@ -238,34 +209,6 @@ def warn(message):
     sys.stderr.write("magi-events: " + message + "\n")
 
 
-def scalar(value):
-    """A frontmatter value, always quoted so Obsidian keeps it as text."""
-    text = " ".join(str(value).split())
-    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def clean(text):
-    """A title with everything Obsidian cannot carry in a name gone."""
-    raw = str(text).strip()
-    return "".join("" if char in ILLEGAL else char for char in raw)
-
-
-def split_course(summary):
-    """Canvas's summary as (title, course): "Quiz 6 [ISM4220 100 19691]" is one quiz."""
-    text = str(summary).strip()
-    if not text.endswith("]") or "[" not in text:
-        return text, ""
-    title, _, tag = text.rpartition("[")
-    words = tag[:-1].split()
-    return title.strip(), words[0] if words else ""
-
-
-def filename(day, clock, title):
-    name = " ".join(title.split()).strip()[:TITLE_MAX].strip() or "untitled"
-    when = day.isoformat() + (" " + clock if clock else "")
-    return when + " " + name + ".md"
-
-
 def slug(text):
     """A calendar's name as a file name: lowercase, one dash per unkept run."""
     dashes = "".join(
@@ -290,16 +233,13 @@ def holds_events(props):
 
 
 def calendars(source):
-    """Yield (name, calendar, series uids, .ics bytes, notes) per collection.
+    """Yield (displayname, .ics bytes) per collection under `source`.
 
-    The calendar and the series list are what the notes are made from; the bytes
-    are the whole collection as one file, every VEVENT beside the VTIMEZONEs it
-    names. `notes` is false for the one collection whose notes come from another
-    source -- the Canvas mirror, whose notes are made from the feed itself -- so
-    that collection is exported and not noted. A collection that holds no events
-    -- a Tasks calendar -- is not yielded at all, so no empty file is ever
-    written for it, and neither is one named in MAGI_EVENTS_SKIP_COLLECTIONS,
-    which is not even opened.
+    The bytes are the whole collection as one file, every VEVENT beside the
+    VTIMEZONEs it names. A collection that holds no events -- a Tasks calendar
+    -- is not yielded at all, so no empty file is ever written for it, and
+    neither is one named in MAGI_EVENTS_SKIP_COLLECTIONS, which is not even
+    opened.
     """
     try:
         with os.scandir(source) as listing:
@@ -350,23 +290,6 @@ def calendars(source):
                 if tzid and tzid not in zones:
                     zones[tzid] = zone
 
-        merged = icalendar.Calendar()
-        merged.add("PRODID", "-//dxflake//magi-events//EN")
-        merged.add("VERSION", "2.0")
-        uids = [str(event.get("UID", "")) for event in events]
-        # A repeated UID means an overridden instance lives in its own item file
-        # beside the series it belongs to; the recurrence attributes themselves
-        # mark the series' master. Either way the UID is a series, and only a
-        # series' occurrences carry a recurrence id.
-        series = {uid for uid in uids if uids.count(uid) > 1}
-        for event in events:
-            if any(
-                event.get(key) is not None
-                for key in ("RRULE", "RDATE", "RECURRENCE-ID")
-            ):
-                series.add(str(event.get("UID", "")))
-            merged.add_component(event)
-
         exported = icalendar.Calendar()
         exported.add("PRODID", PRODID)
         exported.add("VERSION", "2.0")
@@ -378,13 +301,8 @@ def calendars(source):
         for event in events:
             exported.add_component(event)
 
-        yield (
-            props.get("D:displayname") or unquote(entry.name),
-            merged,
-            series,
-            exported.to_ical(),
-            entry.name != CANVAS_ID,
-        )
+        yield (props.get("D:displayname") or unquote(entry.name),
+               exported.to_ical())
 
 
 def fetch(url):
@@ -449,14 +367,14 @@ def canvas_calendar():
         return None
     data = feed(url)
     if data is None:
-        warn("canvas: no feed and no cached copy; leaving its notes alone")
+        warn("canvas: no feed and no cached copy; not mirroring it")
         return None
     try:
         return icalendar.Calendar.from_ical(data)
     except (ValueError, KeyError, TypeError):
         # The parser's message quotes the feed's own line, so the feed's text
         # stays out of the journal along with its URL.
-        warn("canvas: the feed did not parse; leaving its notes alone")
+        warn("canvas: the feed did not parse; not mirroring it")
         return None
 
 
@@ -766,126 +684,14 @@ def mirror(calendar):
     )
 
 
-def occurrences(calendar):
-    """Every occurrence overlapping the window, recurring series expanded.
+def radicale_calendars():
+    """(display name, .ics bytes) per Radicale collection, ready to write.
 
-    Raises ValueError or KeyError if the calendar will not expand; each caller
-    decides whether that ends the run or only that source.
+    Anything unreadable or unparseable ends the run here, inside `calendars`,
+    before a calendar file is written, deleted or replaced. The Canvas
+    collection is read like every other, which is where `canvas.ics` comes from.
     """
-    start = dt.datetime.combine(TODAY, dt.time(0, 0), TZ)
-    stop = dt.datetime.combine(LAST_DAY + dt.timedelta(days=1), dt.time(0, 0), TZ)
-    query = recurring_ical_events.of(calendar, keep_recurrence_attributes=True)
-    return query.between(start, stop)
-
-
-def local(value):
-    """A DTSTART/DTEND value as an instant in America/New_York."""
-    if not isinstance(value, dt.datetime):
-        return value
-    if value.tzinfo is None:  # floating time is this box's own
-        return value.replace(tzinfo=TZ)
-    return value.astimezone(TZ)
-
-
-def window_notes(calendar, label, series, source):
-    """The notes one calendar should hold in the window, as (sort key, name, content).
-
-    Raises ValueError if the calendar will not expand or an occurrence has no
-    DTSTART; each caller decides whether that ends the run or only its source.
-    """
-    produced = []
-    for event in occurrences(calendar):
-        uid = str(event.get("UID", ""))
-        start = event.get("DTSTART")
-        if start is None:
-            raise ValueError("event " + uid + ' in "' + label + '" has no DTSTART')
-        start = local(start.dt)
-        end = event.get("DTEND")
-        end = local(end.dt) if end is not None else None
-        all_day = not isinstance(start, dt.datetime)
-
-        if all_day:
-            last = end or start + dt.timedelta(days=1)
-            days = [
-                start + dt.timedelta(days=offset)
-                for offset in range(max((last - start).days, 1))
-            ]
-            clock, begin, finish = "", "", ""
-        else:
-            days = [start.date()]
-            clock = start.strftime("%H%M")
-            begin = start.strftime("%H:%M")
-            finish = end.strftime("%H:%M") if end else ""
-
-        if source == CANVAS:
-            title, course = split_course(event.get("SUMMARY", ""))
-            # Canvas names an assignment's item event-assignment-<id>; anything
-            # else on that feed is an ordinary event.
-            kind = "due" if uid.startswith("event-assignment-") else "event"
-        else:
-            title, course, kind = str(event.get("SUMMARY", "")).strip(), "", "event"
-        title = clean(title)
-        body = str(event.get("DESCRIPTION", "")).strip()
-        recurrence = event.get("RECURRENCE-ID")
-        head = ["---", MARKER, "uid: " + scalar(uid)]
-        if recurrence is not None and uid in series:
-            head.append("recurrence_id: " + scalar(recurrence.dt.isoformat()))
-        for day in days:
-            if not TODAY <= day <= LAST_DAY:
-                continue  # never write a note dated outside the window
-            lines = head + [
-                "day: " + scalar(day.isoformat()),
-                "start: " + scalar(begin),
-                "end: " + scalar(finish),
-                "all_day: " + scalar("true" if all_day else "false"),
-                "title: " + scalar(title),
-                "location: " + scalar(event.get("LOCATION", "")),
-                "calendar: " + scalar(label),
-                "source: " + scalar(source),
-                "kind: " + scalar(kind),
-                "course: " + scalar(course),
-                "---",
-            ]
-            content = "\n".join(lines) + "\n"
-            if body:
-                content += "\n" + body + "\n"
-            key = (day, clock, title, uid)
-            produced.append((key, filename(day, clock, title), content))
-    return produced
-
-
-def radicale_notes():
-    """The notes the window should hold from Radicale, and each calendar's .ics.
-
-    The second half is (display name, bytes) per collection, ready to be written
-    as one file each. Anything unreadable or unparseable ends the run here,
-    before a note or a calendar file is written, deleted or replaced. The Canvas
-    collection contributes no note -- the feed makes those -- and is exported
-    like every other, which is where `canvas.ics` now comes from.
-    """
-    produced = []
-    exports = []
-    for display_name, calendar, series, data, notes in calendars(SOURCE):
-        if notes:
-            try:
-                produced.extend(
-                    window_notes(calendar, display_name, series, RADICALE)
-                )
-            except (ValueError, KeyError) as error:
-                bail("cannot expand calendar " + display_name + ": " + str(error))
-        exports.append((display_name, data))
-    return produced, exports
-
-
-def canvas_notes(calendar):
-    """The notes Canvas should hold from this feed, or None if it did not load."""
-    if calendar is None:
-        return None
-    try:
-        return window_notes(calendar, "Canvas", frozenset(), CANVAS)
-    except (ValueError, KeyError) as error:
-        warn("canvas: cannot expand the feed: " + str(error) + "; keeping its notes")
-        return None
+    return list(calendars(SOURCE))
 
 
 def ours(path):
@@ -990,33 +796,73 @@ def export_calendars(radicale):
     )
 
 
-def marker_of(path):
-    """The (marked, day, source) triple of a note on disk.
+def marked(path):
+    """Whether a note's frontmatter carries this generator's marker.
 
-    A note from before `source` existed counts as Radicale's: Radicale was the
-    only source that wrote one.
+    The retired notes writer put `generated: "magi-events"` in every file it
+    made, quoted like every other frontmatter value; the line is compared with
+    the quotes taken off as well, in case one went in unquoted. Nothing past
+    the frontmatter is looked at.
     """
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
             text = handle.read()
     except OSError:
-        return False, None, RADICALE
-    if not text.startswith("---\n"):
-        return False, None, RADICALE
-    marked, day, source = False, None, RADICALE
-    for line in text.splitlines()[1:]:
-        if line == "---":
+        return False
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return False  # no frontmatter, so no marker: not this generator's
+    for line in lines[1:]:
+        if line.strip() == "---":
             break
-        if line == MARKER:
-            marked = True
-        elif line.startswith("day: "):
-            try:
-                day = dt.date.fromisoformat(line[5:].strip().strip('"'))
-            except ValueError:
-                day = None
-        elif line.startswith("source: "):
-            source = line[8:].strip().strip('"') or RADICALE
-    return marked, day, source
+        key, _, value = line.partition(":")
+        if key.strip() == "generated":
+            return value.strip().strip("\"'") == GENERATOR
+    return False
+
+
+def tidy_notes():
+    """Remove the per-occurrence notes the retired notes writer left behind.
+
+    The Lam plugin shows the calendar in the vault now, so nothing writes these
+    any more; this is what empties the folder they were written into. Only a
+    Markdown file whose frontmatter carries the generator's marker is
+    deleted -- a note somebody wrote in there, or anything else at all, is left
+    exactly as it is -- and the folder itself goes only once nothing is left in
+    it. A missing folder is the finished state, and says nothing.
+    """
+    try:
+        names = sorted(os.listdir(LEGACY_NOTES))
+    except FileNotFoundError:
+        return
+    except OSError as error:
+        warn("notes: cannot read " + LEGACY_NOTES + ": " + str(error))
+        return
+
+    removed = 0
+    for name in names:
+        path = os.path.join(LEGACY_NOTES, name)
+        if not name.endswith(".md") or not os.path.isfile(path):
+            continue
+        if not marked(path):
+            continue  # somebody else's file: left exactly as it is
+        try:
+            os.remove(path)
+        except OSError as error:
+            warn("notes: cannot remove " + name + ": " + str(error))
+            continue
+        removed += 1
+
+    try:
+        os.rmdir(LEGACY_NOTES)  # an empty folder goes; one with anything else stays
+    except OSError:
+        pass
+
+    if removed:
+        print(
+            "magi-events: %d old event notes removed from %s"
+            % (removed, LEGACY_NOTES)
+        )
 
 
 def main():
@@ -1027,65 +873,10 @@ def main():
     if calendar is not None:
         mirror(calendar)
 
-    produced, exports = radicale_notes()
-    loaded = {RADICALE}
-    from_canvas = canvas_notes(calendar)
-    if from_canvas is not None:
-        loaded.add(CANVAS)
-        produced.extend(from_canvas)
-
-    os.makedirs(TARGET, exist_ok=True)
-    # Every note already on disk, read once. A file without the generated
-    # marker is somebody else's: it is never overwritten and never deleted.
-    on_disk = {}
-    for name in sorted(os.listdir(TARGET)):
-        path = os.path.join(TARGET, name)
-        if name.endswith(".md") and os.path.isfile(path):
-            on_disk[name] = marker_of(path)
-    protected = {name for name, (marked, _, _) in on_disk.items() if not marked}
-
-    wanted = {}
-    for key, name, content in sorted(produced):
-        # Two occurrences on one name is normal (two 09:00 standups): number
-        # them in the order the sort already fixed, never by directory order.
-        # An unmarked file sitting on the name moves it on to the next number.
-        base, counter = name, 2
-        while name in wanted or name in protected:
-            name = base[: -len(".md")] + " (" + str(counter) + ").md"
-            counter += 1
-        wanted[name] = content
-
-    written = 0
-    for name, content in sorted(wanted.items()):
-        path = os.path.join(TARGET, name)
-        try:
-            with open(path, encoding="utf-8") as handle:
-                if handle.read() == content:
-                    continue
-        except OSError:
-            pass
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write(content)
-        written += 1
-
-    removed = 0
-    for name, (marked, day, source) in on_disk.items():
-        if name in wanted or not marked or day is None:
-            continue
-        if not TODAY <= day <= LAST_DAY:
-            continue  # past notes are history
-        if source not in loaded:
-            continue  # that source did not load: its notes are left as they are
-        os.remove(os.path.join(TARGET, name))
-        removed += 1
-
-    print(
-        "magi-events: %d notes in %s, %d written, %d deleted"
-        % (len(wanted), TARGET, written, removed)
-    )
-
-    # After the notes, so an unreadable Radicale still ends the run before a
-    # calendar file is written or replaced, exactly as it does for notes.
+    # An unreadable Radicale ends the run here, before a calendar file is
+    # written, removed or replaced, and before the old notes folder is touched.
+    exports = radicale_calendars()
+    tidy_notes()
     export_calendars(exports)
 
 
