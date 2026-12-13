@@ -8,32 +8,38 @@
 #
 # Three logins share the rules below: khoa, the human whose principal holds the
 # calendars; magi, the agents' login; and lam, the Lam Obsidian plugin's own
-# writer. Each is one htpasswd line added the same way, out of band; `lam` in
-# particular needs nothing else.
+# login, which edits the server's calendars directly. Each is one htpasswd line
+# added the same way, out of band; `lam` in particular needs nothing else.
 #
 # Rights are file-based instead of `type = "owner_only"` because of the two
-# non-owner logins. `magi` may read and write items in the calendars that are
-# direct children of khoa's principal (`khoa/<calendar>`), and it gets nothing
-# else of khoa's principal -- not the principal collection itself, not a
-# calendar nested deeper. It has its own principal like anyone else and no
-# more. Deletes by magi are blocked at Melete's policy, not here, so no rule
-# below tells a delete from a write.
+# non-owner logins. `magi` may read and write the calendars that are direct
+# children of khoa's principal (`khoa/<calendar>`), and it gets nothing else of
+# khoa's principal -- not the principal collection itself, not a calendar nested
+# deeper. It has its own principal like anyone else and no more.
 #
 # The grant is `rw`, the same word owner_only uses for a user's own calendars,
-# and MKCALENDAR checks `w` too: magi can therefore also create a calendar under
-# khoa's principal. That is a consequence of `rw` rather than a second grant,
-# and it is stated here so it is not discovered later.
+# and MKCALENDAR checks `w` against the path being created, not the parent: magi
+# and lam can therefore also create a calendar directly under khoa's principal.
+# That is a consequence of `rw` rather than a second grant, and it is stated here
+# so it is not discovered later. Deleting a calendar is not the same question --
+# Radicale asks for `D` on a collection delete when `permit_delete_collection` is
+# off, which is the default and what this module leaves alone, and no rule below
+# grants `D`. So the calendars that exist cannot be removed by either login even
+# though both may write events inside one; deletes of *items* are blocked at
+# Melete's policy, not here, so no rule below tells an item delete from a write.
 #
-# `lam` is least privilege over one calendar, because a program that publishes
-# events has no business in the rest of them: it writes `lamCalendar` -- the
-# calendar the Lam plugin publishes its own events to (below) -- reads every
-# other calendar directly under khoa's principal, and reads khoa's principal
-# collection itself as far as discovery needs: `R` there, so a PROPFIND Depth 1
-# on /khoa/ lists the calendars lam may read. It writes nothing else of khoa's
-# and reads nothing else of khoa's. Its own principal is an ordinary login's
-# (`lam`, `lam/<calendar>`), which is the last three rules' grant to every
-# authenticated user and what a CalDAV client needs before it can discover
-# anything at all; no rule here is about lam's own principal.
+# `lam` mirrors magi's write access, because the plugin now edits server
+# calendars directly rather than only publishing to its own: it writes
+# `lamCalendar` -- the calendar the Lam plugin publishes its own events to
+# (below) -- and reads and writes every calendar that is a direct child of
+# khoa's principal. What it is given on khoa's principal collection itself is `R`
+# and nothing more, so a PROPFIND Depth 1 on /khoa/ lists the calendars lam may
+# write; `W` there would be a grant on the container, which no client of lam's
+# asks for. Beyond that it reaches nothing of khoa's -- no calendar nested
+# deeper. Its own principal is an ordinary login's (`lam`, `lam/<calendar>`),
+# which is the last three rules' grant to every authenticated user and what a
+# CalDAV client needs before it can discover anything at all; no rule here is
+# about lam's own principal.
 #
 # `lamCalendar` is read-only for everyone but `lam`, khoa included. The vault
 # holds those events' originals, so a phone edit made as khoa is a second edit
@@ -51,7 +57,7 @@
 #
 # Rules are tried first-match-wins in the order the file lists them, and
 # nixpkgs' ini generator emits sections in attribute-name order, which is
-# lexicographic. So the `01-` to `05-` names carry the order rather than
+# lexicographic. So the `01-` to `05-` prefixes carry the order rather than
 # describing it: those rules overlap the general ones below -- khoa's Lam
 # calendar matches both `02-lam-calendar-read-khoa` and `calendars` -- and the
 # specific one has to win. The unnumbered four are still disjoint by
@@ -82,7 +88,7 @@ in
         storage.hook = "echo magi-events > /var/lib/radicale/collections/magi-trigger";
       };
       rights = {
-        # lam's own calendar: only the plugin's writer changes it.
+        # lam's own calendar: only the plugin's login changes it.
         "01-lam-calendar-write" = {
           user = "lam";
           collection = lamCalendar;
@@ -99,13 +105,15 @@ in
           collection = lamCalendar;
           permissions = "r";
         };
-        # Every other calendar of khoa's is lam's to read and not to change.
-        "04-lam-read-other-calendars" = {
+        # Every other calendar directly under khoa's principal: lam reads and
+        # writes these, the same grant `magi` has.
+        "04-lam-write-other-calendars" = {
           user = "lam";
           collection = "khoa/[^/]+";
-          permissions = "r";
+          permissions = "rw";
         };
         # The principal collection itself, only so /khoa/ lists its calendars.
+        # Discovery, not a grant on the container: `R`, never `W`.
         "05-lam-read-principal" = {
           user = "lam";
           collection = "khoa";
