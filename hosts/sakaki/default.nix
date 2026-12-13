@@ -36,6 +36,13 @@ let
 
       '';
     };
+
+  # The Lam Obsidian plugin's calendar, as Radicale names it under khoa's
+  # collection root -- the same id modules/dendrites/radicale.nix calls
+  # `lamCalendar`, minus the principal. The plugin writes it and the vault holds
+  # those events' originals, so magi-events makes neither an .ics nor a note per
+  # occurrence from it: both would be second copies of what the vault has.
+  lamCalendar = "417e4ef0-9adf-41b0-8e8c-dc281ebf2ef6";
 in
 {
   # mneme variants: one line each (add secrets/mneme-<name>.yaml first).
@@ -614,7 +621,11 @@ in
   # together) with the VTIMEZONEs they name, and `canvas.ics` as the feed
   # arrived. A VTODO-only calendar writes no file, a file is rewritten only when
   # its bytes changed, and only a file carrying this generator's PRODID is ever
-  # removed -- so nothing else in that folder is touched.
+  # removed -- so nothing else in that folder is touched. The Lam calendar is
+  # skipped by both halves (see `lamCalendar` at the top of this file): its events
+  # are originals in this very vault, so an .ics or a note per occurrence would
+  # duplicate them, and a file an earlier run wrote for it is removed by that
+  # same PRODID rule.
   systemd.services.magi-events = {
     description = "Write calendar events into the Magi vault, as notes and as .ics files";
     # A sync writes many items, and each one triggers the path unit below;
@@ -630,6 +641,9 @@ in
       SupplementaryGroups = [ "radicale" ];
     };
     script = "${pkgs.callPackage ../../pkgs/magi-events { }}/bin/magi-events";
+    # Collection ids the generator leaves alone entirely; it knows nothing about
+    # any of them beyond this line, so the list is the host's to state.
+    environment.MAGI_EVENTS_SKIP_COLLECTIONS = lamCalendar;
   };
 
   systemd.timers.magi-events = {
