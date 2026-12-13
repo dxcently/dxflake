@@ -27,7 +27,10 @@ generator's, with the VTIMEZONE components those events name, one per TZID. It
 is named for the collection's displayname, lowercased and slugified, so
 "Personal" is `personal.ics`; the Canvas feed is `canvas.ics`, written as it
 arrived. A collection whose supported components are VTODO alone (a Tasks
-calendar) has no events to export and gets no file.
+calendar) has no events to export and gets no file. A collection named in
+`MAGI_EVENTS_SKIP_COLLECTIONS` is left out of both outputs, notes included:
+those events are already in the vault as their own originals, so a note per
+occurrence and an .ics of the collection would only duplicate them.
 
 Behaviour worth knowing before editing:
 
@@ -61,6 +64,12 @@ Behaviour worth knowing before editing:
     A file is rewritten only when its bytes changed, and always by a replace
     from a temporary file in the same folder, so Syncthing sees a write only
     when a calendar actually did.
+  * A collection named in MAGI_EVENTS_SKIP_COLLECTIONS -- comma-separated
+    collection ids, which are the directory names under the Radicale collection
+    root -- is not read at all: it yields no note and no .ics file. The .ics a
+    previous run wrote for it is removed by the same PRODID rule as a calendar
+    that no longer exists, and any notes it wrote are removed by the note rule,
+    since the collection is simply not wanted this run.
 
 The paths below are the unit's; the environment overrides exist so the test
 fixture can drive this same code.
@@ -96,6 +105,16 @@ URL_FILE = os.environ.get(
 )
 CACHE = os.environ.get(
     "MAGI_EVENTS_CANVAS_CACHE", "/home/khoa/.cache/magi-events/canvas.ics"
+)
+# Collections to leave alone entirely, as a comma-separated list of collection
+# ids: the directory names under SOURCE, which is what Radicale calls a
+# collection. The Lam calendar is one -- the plugin writes it, and the vault
+# holds those events' originals already, so a note or an .ics made from it here
+# would be a second copy of something the vault already has.
+SKIP = frozenset(
+    name.strip()
+    for name in os.environ.get("MAGI_EVENTS_SKIP_COLLECTIONS", "").split(",")
+    if name.strip()
 )
 
 RADICALE = "radicale"
@@ -193,7 +212,8 @@ def calendars(source):
     The calendar and the series list are what the notes are made from; the bytes
     are the whole collection as one file, every VEVENT beside the VTIMEZONEs it
     names. A collection that holds no events -- a Tasks calendar -- is not
-    yielded at all, so no empty file is ever written for it.
+    yielded at all, so no empty file is ever written for it, and neither is one
+    named in MAGI_EVENTS_SKIP_COLLECTIONS, which is not even opened.
     """
     try:
         with os.scandir(source) as listing:
@@ -205,6 +225,8 @@ def calendars(source):
         props_path = os.path.join(entry.path, ".Radicale.props")
         if not entry.is_dir():
             continue
+        if entry.name in SKIP:
+            continue  # already in the vault as its originals: nothing to make
         try:
             with open(props_path, encoding="utf-8") as handle:
                 props = json.load(handle)
@@ -518,7 +540,9 @@ def export_calendars(radicale, canvas):
     A file is written only when its bytes changed, so Syncthing is told about a
     calendar that actually moved. A file this script wrote for a calendar that
     no longer exists is removed -- Canvas included only when the feed loaded,
-    exactly as its notes are.
+    exactly as its notes are. A collection named in MAGI_EVENTS_SKIP_COLLECTIONS
+    is no part of `radicale` at all, so an export a previous run wrote for it is
+    removed here by the same rule.
     """
     try:
         os.makedirs(CALENDARS, exist_ok=True)

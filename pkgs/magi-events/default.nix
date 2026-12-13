@@ -4,7 +4,10 @@
 #
 # Two outputs from the same two read-only sources: one Obsidian note per event
 # occurrence inside the next two weeks under `02 ◇ BALTHASAR/Events/`, and one
-# .ics file per calendar under `02 ◇ BALTHASAR/Calendar/`.
+# .ics file per calendar under `02 ◇ BALTHASAR/Calendar/`. A collection named in
+# MAGI_EVENTS_SKIP_COLLECTIONS (comma-separated ids, set by the host that runs
+# it) gets neither: the Lam calendar is one, because its events are already in
+# the vault as their originals.
 #
 # Only two third-party imports: icalendar parses the items and
 # recurring-ical-events expands the recurrences, so the interpreter carries
