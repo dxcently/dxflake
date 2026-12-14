@@ -246,11 +246,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793224849,
-        "narHash": "sha256-DbvX+lYhVYESUftI8+EQXkMSnJpgIixoLjljpRcOc9I=",
+        "lastModified": 1797289857,
+        "narHash": "sha256-pAsyPtj6Jud1iucDpPJuGcB4mtl8ISMafZfzuWQzqec=",
         "owner": "dxcently",
         "repo": "eidolon-plugins",
-        "rev": "f9937401889cb5d815294dc674659683ae8eef91",
+        "rev": "f8253a35a91e6f67e8f6d07547dbb9c6ba930cad",
         "type": "github"
       },
       "original": {
