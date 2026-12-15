@@ -28,6 +28,7 @@
 
   habit.dendrites = {
     aoide.enable = true;
+    blender-mcp.enable = true; # Blender's sequencer, driven over MCP: the class-demo talk edit.
     # Aoide's lanes over dxflake's own paint, as on osaka.
     stylix.enable = true;
     quickshell.enable = true;

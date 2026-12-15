@@ -83,6 +83,7 @@ let
     autopsy = ./dendrites/autopsy.nix;
     avahi = ./dendrites/avahi.nix;
     bash = ./dendrites/bash.nix;
+    blender-mcp = ./dendrites/blender-mcp.nix;
     bluetooth = ./dendrites/bluetooth.nix;
     bonsai = ./dendrites/bonsai.nix;
     boot = ./dendrites/boot.nix;
