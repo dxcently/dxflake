@@ -56,6 +56,8 @@
     osaka-builder.enable = true;
     postgresql.enable = true;
     handy.enable = true;
+    whispercli.enable = true; # whisper.cpp + ggml-small.en: a time for every word.
+    auto-editor.enable = true; # cuts the audio on those times; reads/writes a v1 edit list.
   };
 
   habit.users.khoa = {

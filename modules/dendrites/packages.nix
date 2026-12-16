@@ -134,4 +134,5 @@
   "tor-browser" # Tor Browser Bundle
   "stremio-linux-shell" # media streaming front end
   "hugo" # static site generator; builds the wiki
+  "auto-editor" # cut on silence or a transcript; reads and writes a v1 edit list
 ]

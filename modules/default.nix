@@ -165,6 +165,7 @@ let
     virtualisation = ./dendrites/virtualisation.nix;
     handy = ./dendrites/handy.nix;
     voxtype = ./dendrites/voxtype.nix;
+    whispercli = ./dendrites/whispercli.nix;
     wireshark = ./dendrites/wireshark.nix;
     xserver = ./dendrites/xserver.nix;
     yazi = ./dendrites/yazi.nix;
