@@ -161,6 +161,24 @@ in
             mcp_url = "http://127.0.0.1:8787/mcp"
             passphrase_file = "~/.config/eidolon/melete-password"
 
+            # The ollama key pool: one lane per API key in the custodied store.
+            # ollama.com scopes its prefix cache per key, so two sessions sharing
+            # a key evict each other's warm prefixes while the same two on two
+            # keys never contend — a lane per key turns that measurement into a
+            # configuration (~/eidolon crates/swarm/src/keypool.rs). A session
+            # claims the first lane no live session holds, keeps it for its
+            # lifetime, and journals the claim as
+            # `note: key pool: ollama lane ollama2`.
+            #
+            # The names, never a value: each lane is a key stored by
+            # `eidolon secret set ollama` / `ollama2` … . List exactly the keys
+            # that exist — a lane naming a missing key fails the session that
+            # claims it, terminally, and this patch replaces the built-in's
+            # `token_secret` / `OLLAMA_API_KEY` fallback wholesale.
+            [[providers]]
+            name = "ollama"
+            token_secrets = [ "ollama", "ollama2", "ollama3", "ollama4", "ollama5", "ollama6", "ollama7" ]
+
             ${browserPlugin}[plugins.subagent]
             repo = "dxcently/eidolon-plugins"
             ref = "${pluginRef}"
