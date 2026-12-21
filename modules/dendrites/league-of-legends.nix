@@ -31,7 +31,7 @@ let
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       for bin in "$out"/bin/*; do
-        wrapProgram "$bin" --set RCLOL_CLIENT_REFRESH_HZ 30
+        wrapProgram "$bin" --set-default RCLOL_CLIENT_REFRESH_HZ 30
       done
       # Upstream ships its own entry under the neutral name "Darling Launcher",
       # because its packaging policy keeps the game's name out of the desktop
