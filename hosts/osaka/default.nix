@@ -83,6 +83,10 @@
     syncthing.enable = true;
     snowglobe.enable = true;
     virtualisation.enable = true;
+    # Riot's macOS League client through Darling: the launcher and its desktop
+    # entry ("Darling Launcher"). Accepted ban risk — the dendrite's header says
+    # what it costs before this line does anything.
+    league-of-legends.enable = true;
     comin.enable = true;
     postgresql.enable = true;
   };
