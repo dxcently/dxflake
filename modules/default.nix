@@ -123,6 +123,7 @@ let
     kitty = ./dendrites/kitty.nix;
     lact = ./dendrites/lact.nix;
     laptop = ./dendrites/laptop.nix;
+    league-of-legends = ./dendrites/league-of-legends.nix;
     librewolf = ./dendrites/librewolf;
     limusic = ./dendrites/limusic.nix;
     mcfly = ./dendrites/mcfly.nix;

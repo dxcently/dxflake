@@ -20,6 +20,13 @@
       url = "github:ezkea/aagl-gtk-on-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # The macOS League client on x86-64 Linux, through Darling. The launcher and
+    # the Darling it builds move together, so the pin moves with `nix flake
+    # update` — never the runtime, which is built on first launch.
+    darling-lol = {
+      url = "github:lucannez64/darling-lol";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     zen-browser = {
       url = "github:youwen5/zen-browser-flake";
       inputs.nixpkgs.follows = "nixpkgs";
