@@ -23,9 +23,18 @@
     # The macOS League client on x86-64 Linux, through Darling. The launcher and
     # the Darling it builds move together, so the pin moves with `nix flake
     # update` — never the runtime, which is built on first launch.
+    # Pinned to the nixpkgs upstream's own flake.lock names, NOT ours and not
+    # today's unstable. Their build asks for `fuse` by name and darling-dmg's
+    # codegen dlopens the literal filename `libfuse.so`
+    # (src/libelfloader/wrapgen/wrapgen libfuse.so …). nixpkgs renamed `fuse` to
+    # fuse 3 (libfuse3.so) — `fuse` is 3.18.2 both in our pin and in unstable as
+    # of 2026-12-21 — so on either one the generator cannot load the library and
+    # the build dies at 36% with `make: *** [Makefile:139: all] Error 2` and no
+    # compiler error. 55bfb4d still has fuse 2.9.9, which is the configuration
+    # upstream builds and tests.
     darling-lol = {
       url = "github:lucannez64/darling-lol";
-      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs.url = "github:nixos/nixpkgs/55bfb4d7437bd4e09ab7cba58a43bd68eb310044";
     };
     zen-browser = {
       url = "github:youwen5/zen-browser-flake";
