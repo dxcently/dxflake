@@ -219,6 +219,26 @@
         "type": "github"
       }
     },
+    "darling-lol": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797430277,
+        "narHash": "sha256-KwbgBRIj95HvzllwCbfA3Sq6uecpKJX1jy5vpBK1PnI=",
+        "owner": "lucannez64",
+        "repo": "darling-lol",
+        "rev": "d5e0f49c824f839562f21e9f5c66d428d7f67a66",
+        "type": "github"
+      },
+      "original": {
+        "owner": "lucannez64",
+        "repo": "darling-lol",
+        "type": "github"
+      }
+    },
     "disko": {
       "inputs": {
         "nixpkgs": [
@@ -1238,6 +1258,7 @@
         "aoide": "aoide",
         "claude-desktop-nix-flake": "claude-desktop-nix-flake",
         "comin": "comin",
+        "darling-lol": "darling-lol",
         "disko": "disko",
         "eidolon-plugins": "eidolon-plugins",
         "eidolon-src": "eidolon-src",
