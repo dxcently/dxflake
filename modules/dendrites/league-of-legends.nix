@@ -33,11 +33,40 @@ let
       for bin in "$out"/bin/*; do
         wrapProgram "$bin" --set RCLOL_CLIENT_REFRESH_HZ 30
       done
+      # Upstream ships its own entry under the neutral name "Darling Launcher",
+      # because its packaging policy keeps the game's name out of the desktop
+      # file. This tree names it, so there is one app in the grid and not two.
+      rm -f "$out/share/applications/darling-launcher.desktop"
     '';
   };
+
+  # Riot's own icon, extracted from the bundle the client installs into ~/.darling
+  # (Contents/LoL/League of Legends.app/Contents/Resources/Icon.icns, 256x256).
+  # Terminal=true is not decoration: the launcher takes its readiness prompt on a
+  # TTY, and the session prints its log to that terminal until the clients exit.
+  entry = pkgs.runCommand "league-of-legends-desktop" { } ''
+    install -Dm644 ${../../assets/icons/league-of-legends.png} \
+      $out/share/icons/hicolor/256x256/apps/league-of-legends.png
+    install -Dm644 ${pkgs.writeText "league-of-legends.desktop" ''
+      [Desktop Entry]
+      Type=Application
+      Name=League of Legends
+      GenericName=Game
+      Comment=Riot's macOS client, through Darling
+      Exec=darling-launcher
+      Icon=league-of-legends
+      Terminal=true
+      Categories=Game;
+      Keywords=League;LoL;Riot;
+      StartupWMClass=Riot Client
+    ''} $out/share/applications/league-of-legends.desktop
+  '';
 in
 {
   config = {
-    environment.systemPackages = [ tuned ];
+    environment.systemPackages = [
+      tuned
+      entry
+    ];
   };
 }
